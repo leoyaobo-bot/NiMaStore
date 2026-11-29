@@ -6,7 +6,7 @@
 
 ## 准备清单
 
-本地试装使用 Apple 芯片 Mac、macOS 15 或更高版本、快乐马构建 22 或更新的兼容版本。打包需要 Python 3 和 OpenSSL 3。使用 Swift 从源码构建时需要 Xcode Command Line Tools。把 `SKILL_DIR` 指向本技能中 **SKILL.md 所在目录**。从作者工程运行：
+本地试装使用 Apple 芯片 Mac、macOS 15 或更高版本、快乐马构建 22 或更新的兼容版本。打包需要 Python 3 和 OpenSSL 3。使用 Swift 从源码构建时需要 Xcode Command Line Tools。把 `SKILL_DIR` 指向本次任务输出的 **skill_dir**。从作者工程运行：
 
 ```sh
 python3 "$SKILL_DIR/scripts/phk.py" init packaging --native-window
