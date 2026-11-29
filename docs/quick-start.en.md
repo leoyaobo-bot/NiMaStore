@@ -2,6 +2,8 @@
 
 Use an Apple silicon Mac running macOS 15 or later and **Happy Horse build 20** (a locally supplied test build). Public build 19 cannot install PHK files. This profile runs a self-contained HTML/CSS/JavaScript page inside a Happy Horse window.
 
+For an existing native Mac tool such as a PDF converter, use the [build 22 native window guide and skill packager](../skill/niuma-app/references/native-window.md) for local installation.
+
 ## Build your own
 
 Use Git, Python 3 and OpenSSL 3. With Homebrew you can install the latter with `brew install openssl@3`; set PHK_OPENSSL for a custom executable location. From an empty working directory:
