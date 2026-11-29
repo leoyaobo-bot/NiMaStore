@@ -1,17 +1,17 @@
 # NiuMaStore · 快乐马应用市场
 
-[第三方作者快速开始](docs/quick-start.md) · [English author guide](docs/quick-start.en.md)
+快乐马打开「应用市场」时读取 [apps/catalog.json](apps/catalog.json)。这里收录已审核的第三方应用。点安装或更新时，客户端才下载所选应用的签名包。当前仓库的根清单供旧版客户端读取。
 
-| 工具 | 独立作者 | 构建 | 安装包 |
-| --- | --- | --- | --- |
-| 购物清单去重 / Shopping List Cleaner | 清单小屋 · List Studio | 1 | [下载 .phk](https://raw.githubusercontent.com/leoyaobo-bot/NiuMaStore/main/fbc96964-30e3-4a81-8486-be0728a3f788-1.phk) |
+## 目录约定
 
-此工具在快乐马构建 20 的窗口内离线处理输入。兼容客户端本轮由维护者本地提供。应用市场清单为本仓库根目录的 catalog.json。
+| 目录 | 用途 |
+| --- | --- |
+| `apps/` | 已上架的签名清单及清单列出的版本包，文件名为 `<应用UUID>-<构建号>.phk`。 |
+| `submissions/<应用UUID>/` | 作者通过自己的 GitHub 账号提交源码、签名包、变更说明与试用步骤，供维护者审核。 |
+| `docs/` | 中英文接入指南，也是快乐马「快速接入」中的文档入口。 |
+| `sdk/` | 作者打包工具与维护者的市场清单签名工具。 |
+| `skill/` | 供 AI 开发工具使用的接入技能。 |
 
-## 作者投稿
+作者投稿、更新或下架时，请用自己的 GitHub 账号从 Fork 提交 Pull Request，附作者公钥指纹。维护者核对提交人与签名归属、审阅源码和权限并试装。当前网页应用通过审核后，在仓库根目录运行 `python3 sdk/review.py <已审核的包.phk> apps --key <市场私钥路径>`，将原包和签名清单一起提交。新增文件只有写入签名清单后才会出现在客户端。私钥保存在仓库之外。
 
-在自己的 Fork 创建 submissions/应用ID/ 目录，附上签名的 .phk、可读源码、作者公钥指纹、版本说明和试用步骤，再向本仓库发起 Pull Request。维护者也可代收独立作者的签名包。本次「购物清单去重」为维护者代收的首次样例。后续更新由原签名身份提供。
-
-## 维护者收录
-
-核对首次投稿人的账号和签名身份，更新时与原投稿记录核对；检查包内全部 HTML、权限、支付和广告披露，并在兼容宿主测试。仅在审核通过后，从可信 checkout 使用 sdk/review.py，将原包加入目录并为 catalog.json 签名。市场私钥在仓库之外。只有维护者可以合并并分发。当前采用人工审阅及签名、摘要校验。
+[第三方作者指南](docs/quick-start.md) · [English author guide](docs/quick-start.en.md) · [AI 接入技能](skill/)
