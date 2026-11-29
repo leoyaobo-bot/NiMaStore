@@ -39,6 +39,12 @@ def fetch_tree(repo):
 
 
 def extract_skill(repo, tree, dest):
+    # A partial clone otherwise opens a separate GitHub connection for each missing file.
+    objects = git(repo, "rev-list", "--objects", "--no-object-names", "--missing=print", tree)
+    missing = [oid[1:].decode("ascii") for oid in objects.splitlines() if oid.startswith(b"?")]
+    if missing:
+        git(repo, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--filter=blob:none",
+            "origin", *missing)
     data = git(repo, "archive", "--format=zip", tree)
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         for entry in archive.infolist():
