@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a single-page Happy Horse tool. Requires Python 3 and OpenSSL 3."""
+"""Package an offline page or a sandboxed native menu switch for Happy Horse. Requires Python 3 and OpenSSL 3."""
 import argparse
 import base64
 import hashlib
@@ -45,19 +45,53 @@ def sign(payload, key):
         file.write_bytes(payload)
         return openssl("pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", file)
 
+SWIFT_STARTER = """import Darwin
+
+// Initialize your feature before signaling ready. Closing stdin stops the tool.
+var byte = UInt8(ascii: "R")
+guard write(STDOUT_FILENO, &byte, 1) == 1 else { exit(1) }
+while read(STDIN_FILENO, &byte, 1) < 0 && errno == EINTR {}
+"""
+
+def native_program(folder):
+    if not shutil.which("xcrun"):
+        raise ValueError("Building a native switch requires an Apple silicon Mac and Swift. On macOS install Command Line Tools with xcode-select --install, then retry.")
+    if subprocess.run(["xcrun", "--find", "swiftc"], capture_output=True).returncode:
+        raise ValueError("Swift compiler missing. Install macOS Command Line Tools with xcode-select --install, then retry.")
+    sources = sorted(folder.glob("*.swift"))
+    if not sources:
+        raise ValueError("Add main.swift to the native project.")
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = Path(tmp) / "worker"
+        subprocess.run(["xcrun", "swiftc", "-O", "-target", "arm64-apple-macosx15.0",
+                        *sources, "-o", exe], check=True)
+        if exe.stat().st_size > 512*1024:
+            raise ValueError("Compiled program exceeds 512 KiB.")
+        return b64(exe.read_bytes())
+
 def pack(folder, key, dest):
     m = json.loads((folder/"manifest.json").read_text())
-    if set(m) != {"id","name","summary","authorName","build"} or str(uuid.UUID(m["id"])) != m["id"]:
-        raise ValueError("Keep the generated UUID and the five manifest fields")
+    native = m.get("type") == "native.toggle"
+    expected = {"id","name","summary","authorName","build"}
+    if native:
+        expected.update(("type", "permissions"))
+    if set(m) != expected or str(uuid.UUID(m["id"])) != m["id"]:
+        raise ValueError("Keep the generated UUID and the fields in the template")
     for field, limit in [("name",24),("summary",120)]:
         if set(m[field]) != {"en","zh-Hans"} or not all(isinstance(v,str) and v.strip() and v.isprintable() and len(v)<=limit for v in m[field].values()):
             raise ValueError(f"{field}: supply Chinese and English, 1–{limit} characters")
     if type(m["build"]) != int or not 1<=m["build"]<=2147483647 or not isinstance(m["authorName"],str) or not m["authorName"].strip() or not m["authorName"].isprintable() or len(m["authorName"])>32:
         raise ValueError("Invalid build or authorName")
-    page=(folder/"index.html").read_text()
-    if not page.strip() or len(page.encode())>512*1024:
-        raise ValueError("index.html must contain 1–524288 bytes")
-    m.update(format=4,action="web.offline",permissions=[],html=page)
+    if native:
+        if m["permissions"] not in ([], ["power.assertions"]):
+            raise ValueError("Native switches support no permissions or power.assertions.")
+        del m["type"]
+        m.update(format=5, action="native.toggle", program=native_program(folder))
+    else:
+        page=(folder/"index.html").read_text()
+        if not page.strip() or len(page.encode())>512*1024:
+            raise ValueError("index.html must contain 1–524288 bytes")
+        m.update(format=4,action="web.offline",permissions=[],html=page)
     payload=encode(m)
     public=identity(key)
     envelope=encode(dict(manifest=b64(payload),publicKey=b64(public),signature=b64(sign(payload,key))))
@@ -74,6 +108,7 @@ def main():
     commands=parser.add_subparsers(dest="command",required=True)
     init=commands.add_parser("init")
     init.add_argument("project",type=Path)
+    init.add_argument("--native-switch", action="store_true", help="Create a Swift menu switch project")
     build=commands.add_parser("pack")
     build.add_argument("project",type=Path)
     build.add_argument("output",type=Path)
@@ -82,8 +117,12 @@ def main():
     if args.command=="init":
         args.project.mkdir()
         m=dict(id=str(uuid.uuid4()),name={"zh-Hans":"我的工具","en":"My Tool"},summary={"zh-Hans":"整理输入的文字。","en":"Organize the text you enter."},authorName="My Studio",build=1)
+        if args.native_switch:
+            m.update(type="native.toggle", permissions=[])
+            (args.project/"main.swift").write_text(SWIFT_STARTER)
         (args.project/"manifest.json").write_text(json.dumps(m,indent=2,ensure_ascii=False)+"\n")
-        (args.project/"index.html").write_text('<!doctype html><meta charset="utf-8"><h1>Hello, Happy Horse!</h1>\n')
+        if not args.native_switch:
+            (args.project/"index.html").write_text('<!doctype html><meta charset="utf-8"><h1>Hello, Happy Horse!</h1>\n')
     else:
         pack(args.project,args.key,args.output)
 if __name__=="__main__":

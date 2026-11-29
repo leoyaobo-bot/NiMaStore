@@ -1,4 +1,4 @@
 interface:
-  display_name: "NiuMa-app/skill · 给快乐马做工具"
+  display_name: "NiuMaStore"
   short_description: "把你的想法做成可在快乐马试用的工具，确认满意后再决定是否分享"
-  default_prompt: "用 $niuma-app 给快乐马做一个粘贴文字就能统计行数的小工具，先让我试试交互。"
+  default_prompt: "用 $niuma-app 给快乐马做一个用 Swift 编写的专注计时开关，先让我试试交互。"

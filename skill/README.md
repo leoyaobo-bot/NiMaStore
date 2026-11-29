@@ -1,17 +1,16 @@
-# NiuMa-app/skill
+# NiuMaStore · 用 AI 给快乐马做工具
 
-第一次使用，打开一个专门放第三方应用的空工作区，直接把这句话交给 AI：
+在一个空的作者工作区开启对话，把这句话发给新 agent：
 
-> 请从 https://github.com/leoyaobo-bot/NiuMaStore/tree/main/skill 获取 NiuMa-app/skill，在当前独立工作区按技能做一个购物清单去重工具。先给我一个能点的原型，我确认后再制作。
+> 请安装这个 GitHub 链接中的 NiuMaStore 技能：https://github.com/leoyaobo-bot/NiuMaStore/tree/main/skill/niuma-app
 
-[下载技能 ZIP](https://raw.githubusercontent.com/leoyaobo-bot/NiuMaStore/main/skill/niuma-app.zip) · [查看技能正文](niuma-app/SKILL.md)
+安装后在技能选择器里搜索 **NiuMaStore**，或在 Codex 输入 `$niuma-app`。例如：
 
+> 用 NiuMaStore 帮我做一个 Swift 专注计时开关，先给我能点的原型，确认后再打成 .phk。我用本地快乐马构建 21 试装。
 
-把压缩包解压，将整个 niuma-app 文件夹放进 AI 能打开的工作区。第一次可以直接说：
+网页工具支持构建 20 和 21，作者自写 Swift 菜单开关使用本地构建 21。技能目录内含配套的 scripts/phk.py、作者指南和 Swift 示例。首次制作工具时再检查依赖。这里的 .phk 由作者自己签名，原型和源码都放在独立工作区。
 
-> 请读取 niuma-app/SKILL.md，帮我给快乐马做一个购物清单去重工具，保留原来的顺序。先给我一个能点的原型。
-
-把“购物清单去重”换成你的想法就行。满意后再请 AI 制作，想分享时再决定是否投稿。请保留文件夹里的 scripts 和 references，制作安装包时会用到。技能包给 AI 使用，生成的 .phk 在快乐马里安装。
+[可安装的技能目录](niuma-app/) · [技能说明](niuma-app/SKILL.md) · [可选 ZIP 包](https://raw.githubusercontent.com/leoyaobo-bot/NiuMaStore/main/skill/niuma-app.zip)
 
 ## 希望 AI 以后自动找到这个技能？
 
@@ -25,4 +24,4 @@
 | Qoder IDE | 将文件夹放到项目的 .qoder/skills/ 下，重启 IDE 后可输入 /niuma-app。[官方说明](https://docs.qoder.com/extensions/skills) |
 | QCode 或其他工具 | 如果工具能读工作区文件，可以直接用上面的提示词。QCode 的原生技能入口待确认。 |
 
-写原型只需要 AI 能创建文件。签名打包需要在作者控制的电脑上运行 Python 3 和 OpenSSL 3。若 AI 运行在云端，可让它交付源码，再在自己的 Mac 上完成签名和试装。当前已验证的快乐马宿主为 Apple 芯片 Mac、macOS 15 或更高、构建 20。
+写原型只需要 AI 能创建文件。签名打包需要在作者控制的电脑上运行 Python 3 和 OpenSSL 3。若 AI 运行在云端，可让它交付源码，再在自己的 Mac 上完成签名和试装。原生开关使用 Apple 芯片 Mac、macOS 15 或更高及快乐马构建 21。
