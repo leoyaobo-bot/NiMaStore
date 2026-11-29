@@ -21,6 +21,8 @@ For a first install, use the starter page generated in `MyTool/index.html`. Edit
 python3 NiuMaStore/sdk/phk.py pack MyTool MyTool-1.phk
 ```
 
+Place an optional `icon.png` **beside the manifest.json passed to the packager**. Use a static square PNG (256×256 recommended, up to 512×512 and 128 KiB). The packager includes it in the signed package. Use Happy Horse build 23 or later for packages with icons. The menu panel and Installed list use this image offline, with a default when absent. Replace or remove it and increment the build for updates.
+
 The packer prints the file path and author fingerprint. It creates a private signing key at ~/.happyhorse/author.pem, readable only by the current user. Back it up privately along with the project. Override it with --key for a separate author identity. Share only the signed package and public author information.
 
 Install the file in App Management, open it from the menu and run your acceptance cases in the actual window. Close the window to update, disable, or uninstall it. For an update, retain the ID and key, increment build, rebuild and reimport.
@@ -35,11 +37,10 @@ For local use, keep the source and signed package on your computer. When you cho
 | `<app-UUID>-<build>.phk` | The signed package you tested in Happy Horse. |
 | `CHANGELOG.md` | Build number and release notes. “Initial release” is sufficient for the first build. |
 | `source/` (optional) | If you develop in a separate repository, put a link to the exact commit used for this build in the README, such as `https://github.com/OWNER/REPO/commit/<full-SHA>`. You can then omit this directory. If reviewers cannot access a pinned commit, include this version’s source here. |
-| `icon.png` (optional) | A square market icon. Happy Horse supplies a default when it is missing. |
 
 Check that reviewers can open the source for each build. For updates, use the original submitting account, UUID and signing key, increment `build`, and check the commit link again. Keep the private key on your device. To request delisting, use the same account and reference the original submission.
 
-After checking ownership, verifying the signature, reviewing the source and testing the app, the maintainer publishes `apps/<app-UUID>-<build>.phk`, copies the optional icon to `apps/<app-UUID>/icon.png`, and signs `apps/catalog.json`. Customers download the signed package when they install. Online admission currently supports offline web apps. Native switches and windows can be tested locally in a compatible client.
+After checking ownership, verifying the signature, reviewing the source and testing the app, the maintainer publishes `apps/<app-UUID>-<build>.phk`, extracts the optional signed icon from the package to `apps/<app-UUID>/icon.png`, and signs `apps/catalog.json`. Customers download the signed package when they install. Online admission currently supports offline web apps. Native switches and windows can be tested locally in a compatible client.
 
 This profile supports one offline HTML page of up to 512 KiB and a signed envelope of up to 1 MiB. There is no host bridge for files, network, camera, shell or native processes.
 

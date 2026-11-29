@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import uuid
 import zipfile
-from phk import b64, encode, identity, openssl, sign
+from phk import b64, encode, identity, openssl, sign, validate_icon
 
 def verify(data, signature, public):
     if len(public)!=32: raise ValueError("Invalid public key")
@@ -34,6 +34,10 @@ def admit(package, directory, key):
     if (m["format"]!=4 or m["permissions"]!=[] or m["action"]!="web.offline" or
         str(uuid.UUID(m["id"]))!=m["id"] or type(m["build"]) is not int or m["build"]<1):
         raise ValueError("Unsupported manifest")
+    icon = None
+    if "iconPNG" in m:
+        icon = base64.b64decode(m["iconPNG"], validate=True)
+        validate_icon(icon)
     cat=directory/"catalog.json"
     entries=[]
     if cat.exists():
@@ -47,7 +51,7 @@ def admit(package, directory, key):
     data=package.read_bytes()
     filename=f'{m["id"]}-{m["build"]}.phk'
     entry=dict(id=m["id"],name=m["name"],summary=m["summary"],authorName=m["authorName"],
-               authorKey=b64(public),build=m["build"],minimumHostBuild=20,filename=filename,
+               authorKey=b64(public),build=m["build"],minimumHostBuild=23 if icon is not None else 20,filename=filename,
                size=len(data),sha256=sha256(data).hexdigest(),receiptSHA256=sha256(receipt).hexdigest())
     entries=[item for item in entries if item["id"]!=m["id"]]+[entry]
     payload=encode(dict(schema=1,entries=sorted(entries,key=lambda e:e["id"])))
@@ -55,6 +59,15 @@ def admit(package, directory, key):
     asset=directory/filename
     if asset.exists() and asset.read_bytes()!=data: raise ValueError("Asset already exists")
     asset.write_bytes(data)
+    icon_file = directory / m["id"] / "icon.png"
+    if icon is not None:
+        icon_file.parent.mkdir(exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=icon_file.parent, delete=False) as staged:
+            staged.write(icon)
+        Path(staged.name).chmod(0o644)
+        Path(staged.name).replace(icon_file)
+    else:
+        icon_file.unlink(missing_ok=True)
     with tempfile.NamedTemporaryFile(dir=directory,delete=False) as tmp:
         tmp.write(result)
     Path(tmp.name).chmod(0o644)

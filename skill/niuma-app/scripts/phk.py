@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import uuid
 import zipfile
+import zlib
 
 def openssl(*args, output=None):
     candidates = [os.environ.get("PHK_OPENSSL"), shutil.which("openssl"),
@@ -28,6 +29,41 @@ def encode(obj):
 
 def b64(data):
     return base64.b64encode(data).decode()
+
+ICON_LIMIT = 128 * 1024
+
+def validate_icon(data):
+    if (len(data) > ICON_LIMIT or len(data) < 33 or
+            not data.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")):
+        raise ValueError("icon.png must be a square PNG up to 512 px and 128 KiB.")
+    width, height = struct.unpack_from(">II", data, 16)
+    if width != height or not 1 <= width <= 512:
+        raise ValueError("icon.png must be square, from 1 to 512 pixels per side.")
+    pos = 8
+    compressed = bytearray()
+    while pos + 12 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, pos)
+        end = pos + 8 + size
+        if end + 4 > len(data) or zlib.crc32(data[pos + 4:end]) != int.from_bytes(data[end:end+4], "big"):
+            break
+        if kind == b"acTL":
+            raise ValueError("Use a still PNG for icon.png.")
+        if kind == b"IDAT":
+            compressed.extend(data[pos + 8:end])
+        pos = end + 4
+        if kind == b"IEND":
+            if size or pos != len(data):
+                break
+            decoder = zlib.decompressobj()
+            try:
+                # Upper bound for a 512-square, 16-bit RGBA image incl. interlace filter bytes.
+                pixels = decoder.decompress(compressed, 512 * 512 * 8 + 2048)
+            except zlib.error:
+                break
+            if pixels and decoder.eof and not decoder.unused_data:
+                return
+            break
+    raise ValueError("icon.png is incomplete or invalid.")
 
 def identity(key):
     key.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -110,6 +146,8 @@ def pack_window(manifest, app, key, dest):
     payload = encode(manifest)
     public = identity(key)
     receipt = encode(dict(manifest=b64(payload), publicKey=b64(public), signature=b64(sign(payload, key))))
+    if len(receipt) > 1024 * 1024:
+        raise ValueError("Signed window receipt exceeds 1 MiB.")
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         output = Path(tmp) / "archive"
         with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as archive:
@@ -135,6 +173,14 @@ def pack(folder, key, dest, app=None):
             raise ValueError(f"{field}: supply Chinese and English, 1–{limit} characters")
     if type(m["build"]) != int or not 1<=m["build"]<=2147483647 or not isinstance(m["authorName"],str) or not m["authorName"].strip() or not m["authorName"].isprintable() or len(m["authorName"])>32:
         raise ValueError("Invalid build or authorName")
+    icon_path = folder / "icon.png"
+    if icon_path.is_symlink() or (icon_path.exists() and not icon_path.is_file()):
+        raise ValueError("Place a regular icon.png beside manifest.json.")
+    if icon_path.is_file():
+        with icon_path.open("rb") as stream:
+            icon = stream.read(ICON_LIMIT + 1)
+        validate_icon(icon)
+        m["iconPNG"] = b64(icon)
     if window:
         return pack_window(m, app, key, dest)
     if app is not None:

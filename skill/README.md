@@ -8,7 +8,7 @@
 
 > 用 NiuMaStore 把我已有的 PDF 工具打成 .phk。我用快乐马构建 22 本地试装，请沿用我的独立工程和离线资源。
 
-网页工具从构建 20 起可试装，Swift 菜单开关从构建 21 起可试装。[原生窗口应用](niuma-app/references/native-window.md)从构建 22 起可试装。技能目录内含配套的 scripts/phk.py、作者指南和 Swift 示例。首次制作工具时再检查依赖。这里的 .phk 由作者自己签名，原型和源码都放在独立工作区。
+网页工具从构建 20 起可试装，Swift 菜单开关从构建 21 起可试装。[原生窗口应用](niuma-app/references/native-window.md)从构建 22 起可试装。技能目录内含配套的 scripts/phk.py、作者指南和 Swift 示例。三个类型共用图标规则：在打包输入的 `manifest.json` 旁放置 `icon.png` 即可，带图标的包使用构建 23 或更新的兼容客户端。首次制作工具时再检查依赖。这里的 .phk 由作者自己签名，原型和源码都放在独立工作区。
 
 [可安装的技能目录](niuma-app/) · [技能说明](niuma-app/SKILL.md) · [可选 ZIP 包](https://raw.githubusercontent.com/leoyaobo-bot/NiuMaStore/main/skill/niuma-app.zip)
 

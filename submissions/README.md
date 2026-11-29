@@ -12,6 +12,7 @@
 | `<应用UUID>-<build>.phk` | 本次已在快乐马试装的签名包。 |
 | `CHANGELOG.md` | 本次构建号和更新事项。 |
 | `source/`（可选） | 有独立仓库时，在 README 给出审核者能打开的、本次打包对应的固定提交链接即可。否则把本版本的可审阅源码放在这里。 |
-| `icon.png`（可选） | 正方形图标，缺省使用市场默认图标。 |
+
+市场图标可选，在作者工程中与打包输入的 `manifest.json` 同级放置 `icon.png`。审核工具从已验签的安装包提取这张图，投稿只需交一次包。
 
 更新沿用原签名密钥，递增构建号并同步源码链接或快照。私钥保存在作者设备上。[中文接入文档](../docs/quick-start.md) · [English submission guide](../docs/quick-start.en.md#submit-to-niumastore)
