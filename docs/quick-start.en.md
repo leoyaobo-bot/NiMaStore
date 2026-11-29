@@ -25,8 +25,20 @@ Install the file in App Management, open it from the menu and run your acceptanc
 
 ## Submit to NiuMaStore
 
-Open a pull request from a fork with the .phk, reviewable source, ID, author fingerprint, release notes and reproducible tests in submissions/APP-ID/. A maintainer may also receive a signed submission on the author's behalf. The maintainer verifies authorship, inspects the source and the packaged page, test-installs the tool and signs apps/catalog.json. The app retains the author's original signature. Verify the published version by installing it in another compatible client. Updates use the same author and a higher build.
+For local use, keep the source and signed package on your computer. When you choose to list the app, open a pull request from your fork using your own GitHub account. Use one stable lowercase UUID per app and submit under `submissions/<app-UUID>/`.
 
-This profile supports one offline HTML page of up to 512 KiB and a signed envelope of up to 1 MiB. There is no host bridge for files, network, camera, shell or native processes. Native PDF engines and background Keep Awake workers still use the legacy review and packaging routes.
+| Submission file | Contents |
+| --- | --- |
+| `README.md` | App UUID, build number, public signing-key fingerprint, source location, build instructions, and two test steps with expected results. |
+| `<app-UUID>-<build>.phk` | The signed package you tested in Happy Horse. |
+| `CHANGELOG.md` | Build number and release notes. “Initial release” is sufficient for the first build. |
+| `source/` (optional) | If you develop in a separate repository, put a link to the exact commit used for this build in the README, such as `https://github.com/OWNER/REPO/commit/<full-SHA>`. You can then omit this directory. If reviewers cannot access a pinned commit, include this version’s source here. |
+| `icon.png` (optional) | A square market icon. Happy Horse supplies a default when it is missing. |
+
+Check that reviewers can open the source for each build. For updates, use the original submitting account, UUID and signing key, increment `build`, and check the commit link again. Keep the private key on your device. To request delisting, use the same account and reference the original submission.
+
+After checking ownership, verifying the signature, reviewing the source and testing the app, the maintainer publishes `apps/<app-UUID>-<build>.phk`, copies the optional icon to `apps/<app-UUID>/icon.png`, and signs `apps/catalog.json`. Customers download the signed package when they install. Online admission currently supports offline web apps. Native switches and windows can be tested locally in a compatible client.
+
+This profile supports one offline HTML page of up to 512 KiB and a signed envelope of up to 1 MiB. There is no host bridge for files, network, camera, shell or native processes.
 
 [Market](https://github.com/leoyaobo-bot/NiuMaStore) · [Packager](https://github.com/leoyaobo-bot/NiuMaStore/blob/main/sdk/phk.py)
