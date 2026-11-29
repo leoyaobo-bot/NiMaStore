@@ -4,6 +4,10 @@ import argparse
 import base64
 from hashlib import sha256
 import json
+import plistlib
+import re
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import uuid
@@ -20,20 +24,121 @@ def verify(data, signature, public):
         openssl("pkeyutl","-verify","-pubin","-keyform","DER","-inkey",root/"pub",
                 "-rawin","-in",root/"payload","-sigfile",root/"sig")
 
+MIB = 1024 * 1024
+
+
+def signed_manifest(receipt):
+    envelope = json.loads(receipt)
+    public = base64.b64decode(envelope["publicKey"], validate=True)
+    payload = base64.b64decode(envelope["manifest"], validate=True)
+    verify(payload, base64.b64decode(envelope["signature"], validate=True), public)
+    m = json.loads(payload)
+    if (str(uuid.UUID(m["id"])) != m["id"] or type(m["build"]) is not int
+            or not 1 <= m["build"] <= 2147483647):
+        raise ValueError("Invalid identity or build")
+    for field, limit in [("name", 24), ("summary", 120)]:
+        if set(m[field]) != {"en", "zh-Hans"} or not all(
+                isinstance(v, str) and v.strip() and v.isprintable() and len(v) <= limit
+                for v in m[field].values()):
+            raise ValueError("Invalid " + field)
+    if not isinstance(m["authorName"], str) or not m["authorName"].strip() or not m["authorName"].isprintable() or len(m["authorName"]) > 32:
+        raise ValueError("Invalid author")
+    return m, public
+
+
+def check_window(stream, manifest, app):
+    files = manifest["files"]
+    if not 1 <= len(files) <= 256:
+        raise ValueError("Invalid window inventory")
+    contents = app / "Contents"
+    if not isinstance(manifest["files"], list) or not 1 <= len(manifest["files"]) <= 256:
+        raise ValueError("Invalid window inventory length")
+    names = set()
+    total = 0
+    for entry in files:
+        path, size = entry["path"], entry["size"]
+        if (len(path) > 240 or not all(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", part)
+                                       for part in path.split("/")) or path.lower() in names
+                or type(size) is not int or not 0 <= size <= 256 * MIB):
+            raise ValueError("Invalid inventory entry")
+        names.add(path.lower())
+        total += size
+        if total > 512 * MIB:
+            raise ValueError("Oversized window payload")
+        target = contents / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        digest = sha256()
+        with target.open("xb") as dest:
+            while size:
+                block = stream.read(min(size, MIB))
+                if not block:
+                    raise ValueError("Truncated payload")
+                dest.write(block)
+                digest.update(block)
+                size -= len(block)
+        if digest.hexdigest() != entry["sha256"]:
+            raise ValueError("Window file digest mismatch: " + path)
+    if stream.read(1) or not {"info.plist", "macos/pluginapp", "_codesignature/coderesources"} <= names:
+        raise ValueError("Window payload does not match inventory")
+    plist = plistlib.loads((contents / "Info.plist").read_bytes())
+    if (plist.get("CFBundleIdentifier") != "local.niuma.plugin." + manifest["id"]
+            or plist.get("CFBundleExecutable") != "PluginApp"):
+        raise ValueError("Window app identity mismatch")
+    (contents / "MacOS/PluginApp").chmod(0o755)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+
+
+def inspect_package(package, stage):
+    with zipfile.ZipFile(package) as archive:
+        entries = archive.infolist()
+        if len(entries) != 1:
+            raise ValueError("Expected one PHK member")
+        entry = entries[0]
+        with archive.open(entry) as stream:
+            if entry.filename == "window.bin" and entry.compress_type == zipfile.ZIP_STORED:
+                size = int.from_bytes(stream.read(4), "big")
+                if not 1 <= size <= MIB:
+                    raise ValueError("Invalid receipt length")
+                receipt = stream.read(size)
+                m, public = signed_manifest(receipt)
+                if (m["format"], m["action"], m["permissions"]) != (6, "native.window", ["native.application"]):
+                    raise ValueError("Invalid window profile")
+                check_window(stream, m, stage / "Reviewed.app")
+            elif (entry.filename == "plugin.json" and entry.compress_type == zipfile.ZIP_DEFLATED
+                  and entry.file_size <= MIB and package.stat().st_size <= MIB + 4096):
+                receipt = stream.read()
+                m, public = signed_manifest(receipt)
+                if (m["format"], m["action"], m["permissions"]) == (4, "web.offline", []):
+                    if not m["html"].strip() or len(m["html"].encode()) > MIB // 2:
+                        raise ValueError("Invalid offline page")
+                elif ((m["format"], m["action"]) == (5, "native.toggle")
+                      and m["permissions"] in ([], ["power.assertions"])):
+                    code = base64.b64decode(m["program"], validate=True)
+                    if (not 32 <= len(code) <= MIB // 2 or code[:8] != bytes.fromhex("cffaedfe0c000001")
+                            or code[12:16] != bytes.fromhex("02000000")):
+                        raise ValueError("Invalid switch executable")
+                else:
+                    raise ValueError("Unsupported application profile")
+            else:
+                raise ValueError("Unexpected PHK structure")
+    field = {4: "html", 5: "program", 6: "files"}[m["format"]]
+    if set(m) - {"iconPNG"} != {"format", "action", "permissions", "id", "build", "name", "summary", "authorName", field}:
+        raise ValueError("Unexpected manifest fields")
+    return receipt, m, public
+
+
 def admit(package, directory, key):
     if not key.is_file(): raise ValueError("Existing market identity required")
-    if package.stat().st_size>1048576+4096: raise ValueError("Oversized PHK")
-    with zipfile.ZipFile(package) as z:
-        if z.namelist()!=["plugin.json"] or z.infolist()[0].file_size>1048576: raise ValueError("Unexpected PHK structure")
-        receipt=z.read("plugin.json")
-    envelope=json.loads(receipt)
-    public=base64.b64decode(envelope["publicKey"],validate=True)
-    payload=base64.b64decode(envelope["manifest"],validate=True)
-    verify(payload,base64.b64decode(envelope["signature"],validate=True),public)
-    m=json.loads(payload)
-    if (m["format"]!=4 or m["permissions"]!=[] or m["action"]!="web.offline" or
-        str(uuid.UUID(m["id"]))!=m["id"] or type(m["build"]) is not int or m["build"]<1):
-        raise ValueError("Unsupported manifest")
+    if package.stat().st_size > 514 * MIB + 4096: raise ValueError("Oversized PHK")
+    with tempfile.TemporaryDirectory(dir=directory) as temp:
+        stage = Path(temp)
+        snapshot = stage / "release.phk"
+        shutil.copyfile(package, snapshot)
+        receipt, m, public = inspect_package(snapshot, stage)
+        publish(snapshot, directory, key, receipt, m, public)
+
+
+def publish(package, directory, key, receipt, m, public):
     icon = None
     if "iconPNG" in m:
         icon = base64.b64decode(m["iconPNG"], validate=True)
@@ -48,17 +153,29 @@ def admit(package, directory, key):
     for item in entries:
         if item["id"]==m["id"] and (item["authorKey"]!=b64(public) or item["build"]>=m["build"]):
             raise ValueError("Publisher mismatch or build already published")
-    data=package.read_bytes()
+    digest = sha256()
+    with package.open("rb") as source:
+        for block in iter(lambda: source.read(MIB), b""):
+            digest.update(block)
     filename=f'{m["id"]}-{m["build"]}.phk'
     entry=dict(id=m["id"],name=m["name"],summary=m["summary"],authorName=m["authorName"],
-               authorKey=b64(public),build=m["build"],minimumHostBuild=23 if icon is not None else 20,filename=filename,
-               size=len(data),sha256=sha256(data).hexdigest(),receiptSHA256=sha256(receipt).hexdigest())
+               authorKey=b64(public),build=m["build"],minimumHostBuild=24 if m["format"] in (5, 6) else (23 if icon is not None else 20),filename=filename,
+               size=package.stat().st_size,sha256=digest.hexdigest(),receiptSHA256=sha256(receipt).hexdigest())
+    if m["format"] in (5, 6):
+        entry["action"] = m["action"]
     entries=[item for item in entries if item["id"]!=m["id"]]+[entry]
     payload=encode(dict(schema=1,entries=sorted(entries,key=lambda e:e["id"])))
     result=encode(dict(catalog=b64(payload),signature=b64(sign(payload,key))))
     asset=directory/filename
-    if asset.exists() and asset.read_bytes()!=data: raise ValueError("Asset already exists")
-    asset.write_bytes(data)
+    if asset.exists():
+        with asset.open("rb") as existing:
+            old = sha256()
+            for block in iter(lambda: existing.read(MIB), b""):
+                old.update(block)
+        if old.digest() != digest.digest():
+            raise ValueError("Asset already exists")
+    package.chmod(0o644)
+    package.replace(asset)
     icon_file = directory / m["id"] / "icon.png"
     if icon is not None:
         icon_file.parent.mkdir(exist_ok=True)

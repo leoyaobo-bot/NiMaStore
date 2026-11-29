@@ -1,6 +1,6 @@
 # 以作者身份投稿
 
-作者明确决定分享当前版本后再执行。在 NiuMaStore 的[投稿入口](https://github.com/leoyaobo-bot/NiuMaStore/tree/main/submissions)核对目录规则。作者可以只准备材料，稍后自行发起投稿。[NiuMaStore](https://github.com/leoyaobo-bot/NiuMaStore)
+离线网页、原生菜单开关（如防止休眠）和原生窗口（如 PDF 转换）均可投稿。原生应用在快乐马构建 24 起可从市场安装或更新；审核者在 macOS 上核对源码、权限、签名及实机试装结果。作者明确决定分享当前版本后再执行。在 NiuMaStore 的[投稿入口](https://github.com/leoyaobo-bot/NiuMaStore/tree/main/submissions)核对目录规则。作者可以只准备材料，稍后自行发起投稿。[NiuMaStore](https://github.com/leoyaobo-bot/NiuMaStore)
 
 1. 使用小写 UUID，在 `submissions/<应用UUID>/` 准备以下材料。
    - `README.md` 写明应用 UUID、构建号、公开作者指纹、打包步骤和两条带预期结果的试用步骤。

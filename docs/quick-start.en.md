@@ -40,8 +40,8 @@ For local use, keep the source and signed package on your computer. When you cho
 
 Check that reviewers can open the source for each build. For updates, use the original submitting account, UUID and signing key, increment `build`, and check the commit link again. Keep the private key on your device. To request delisting, use the same account and reference the original submission.
 
-After checking ownership, verifying the signature, reviewing the source and testing the app, the maintainer publishes `apps/<app-UUID>-<build>.phk`, extracts the optional signed icon from the package to `apps/<app-UUID>/icon.png`, and signs `apps/catalog.json`. Customers download the signed package when they install. Online admission currently supports offline web apps. Native switches and windows can be tested locally in a compatible client.
+After checking ownership, verifying the signature, reviewing the source and testing the app, the maintainer publishes `apps/<app-UUID>-<build>.phk`, extracts the optional signed icon from the package to `apps/<app-UUID>/icon.png`, and signs `apps/catalog.json`. Customers download the signed package when they install. Submit an offline web app, a native menu switch such as Keep Awake, or a native window such as PDF Conversion. Happy Horse build 24 or later can install and update native apps from the market. Reviewers check their source, permissions, signatures and behavior on macOS.
 
-This profile supports one offline HTML page of up to 512 KiB and a signed envelope of up to 1 MiB. There is no host bridge for files, network, camera, shell or native processes.
+The offline web profile supports one HTML page of up to 512 KiB and a signed envelope of up to 1 MiB. There is no host bridge for files, network, camera, shell or native processes.
 
 [Market](https://github.com/leoyaobo-bot/NiuMaStore) · [Packager](https://github.com/leoyaobo-bot/NiuMaStore/blob/main/sdk/phk.py)
