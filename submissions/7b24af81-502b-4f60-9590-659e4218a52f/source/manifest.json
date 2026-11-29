@@ -1,0 +1,17 @@
+{
+  "id": "7b24af81-502b-4f60-9590-659e4218a52f",
+  "authorName": "leoyaobo-bot",
+  "type": "native.window",
+  "permissions": [
+    "native.application"
+  ],
+  "build": 1,
+  "name": {
+    "en": "PDF Conversion Tool",
+    "zh-Hans": "PDF转换工具"
+  },
+  "summary": {
+    "en": "Convert documents and images into PDF offline.",
+    "zh-Hans": "在本机将 Office 文档和图片转换为 PDF，支持选页和水印。"
+  }
+}

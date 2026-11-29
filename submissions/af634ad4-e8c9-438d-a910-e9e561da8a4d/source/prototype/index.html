@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>快乐马 · 禁止休眠交互原型</title>
+<style>
+:root{color-scheme:light dark;--bg:#f1f2f4;--panel:#fafafbeF;--fg:#24252a;--muted:#656870;--line:#dcdde1;--accent:#187848;--track:#b9bdc5;--knob:white}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;min-height:100vh;padding:48px 20px}main{max-width:440px;margin:auto}h1{font-size:22px;font-weight:600;margin:0 0 10px}p{color:var(--muted);line-height:1.65;margin:8px 0 24px}.stage{border:1px solid var(--line);border-radius:14px;min-height:300px;padding:12px;background:var(--panel)}.bar{display:flex;justify-content:flex-end;border-bottom:1px solid var(--line);padding-bottom:8px}button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent;border-radius:6px;padding:6px 10px}button:focus-visible{outline:3px solid #4894e8;outline-offset:3px}.brand{background:var(--line);font-weight:600}.menu{width:276px;max-width:100%;margin:8px 0 0 auto;padding:5px;border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 24px #00000015;background:var(--panel)}.row{display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px;gap:16px}.row:hover{background:var(--line)}.track{width:32px;height:19px;border-radius:20px;background:var(--track);padding:2px;flex:none}.thumb{display:block;width:15px;height:15px;border-radius:50%;background:var(--knob);transition:transform .15s}.row[aria-checked=true] .track{background:var(--accent)}.row[aria-checked=true] .thumb{transform:translateX(13px)}.note{font-size:12px;margin-top:16px}.reset{border:1px solid var(--line)}dialog{width:340px;max-width:calc(100vw - 32px);border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);padding:22px}dialog::backdrop{background:#0005}dialog h2{font-size:17px;margin:0 0 12px}dialog p{font-size:13px;margin:0 0 20px}.actions{display:flex;justify-content:flex-end;gap:8px}.allow{background:var(--accent);color:white}[hidden]{display:none!important}@media(prefers-color-scheme:dark){:root{--bg:#202125;--panel:#303136;--fg:#f1f1f3;--muted:#b7b9c0;--line:#45474e;--accent:#228753;--track:#686c76}}@media(prefers-reduced-motion:reduce){.thumb{transition:none}}
+</style>
+<main>
+<h1>禁止休眠</h1>
+<p>打开快乐马菜单，一次点击开启或关闭。</p>
+<div class="stage">
+<div class="bar"><button class="brand" id="menuButton" aria-expanded="true" aria-controls="menu">快乐马</button></div>
+<div class="menu" id="menu">
+<button class="row" id="toggle" role="switch" aria-checked="false" aria-label="禁止休眠"><span>禁止休眠</span><span class="track" aria-hidden="true"><span class="thumb"></span></span></button>
+</div>
+</div>
+<p class="note">交互原型 · 不会实际阻止休眠。开启后阻止系统空闲休眠和屏幕自动熄灭。</p>
+<button class="reset" id="reset">重试首次授权</button>
+<dialog id="permission" aria-labelledby="permissionTitle"><h2 id="permissionTitle">允许“禁止休眠”保持电脑唤醒？</h2><p>开启期间阻止系统因闲置而休眠。关闭开关后恢复正常。屏幕保持唤醒。<br>此处为授权流程示意，实际提示由快乐马提供。</p><div class="actions"><button id="deny">暂不允许</button><button class="allow" id="allow">允许并开启</button></div></dialog>
+</main>
+<script>
+const toggle=document.getElementById('toggle'),permission=document.getElementById('permission'),menu=document.getElementById('menu'),menuButton=document.getElementById('menuButton');
+let enabled=false,authorized=false;
+function setEnabled(value){enabled=value;toggle.setAttribute('aria-checked',String(value));}
+toggle.addEventListener('click',()=>{if(enabled){setEnabled(false);}else if(authorized){setEnabled(true);}else{permission.showModal();}});
+document.getElementById('allow').addEventListener('click',()=>{authorized=true;permission.close();setEnabled(true);});
+document.getElementById('deny').addEventListener('click',()=>{permission.close();setEnabled(false);});
+permission.addEventListener('cancel',()=>{setEnabled(false);});
+menuButton.addEventListener('click',()=>{menu.hidden=!menu.hidden;menuButton.setAttribute('aria-expanded',String(!menu.hidden));});
+document.getElementById('reset').addEventListener('click',()=>{authorized=false;setEnabled(false);menu.hidden=false;menuButton.setAttribute('aria-expanded','true');});
+</script>
+</html>
