@@ -1,0 +1,17 @@
+{
+  "id": "af634ad4-e8c9-438d-a910-e9e561da8a4d",
+  "name": {
+    "zh-Hans": "禁止休眠",
+    "en": "Keep Awake"
+  },
+  "summary": {
+    "zh-Hans": "开启时防止电脑空闲休眠和屏幕自动熄灭，关闭后恢复正常。",
+    "en": "Keep your Mac and display awake while idle. Turning off restores normal sleep."
+  },
+  "authorName": "leoyaobo-bot",
+  "build": 2,
+  "type": "native.toggle",
+  "permissions": [
+    "power.assertions"
+  ]
+}
