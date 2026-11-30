@@ -24,6 +24,11 @@ def openssl(*args, output=None):
             return subprocess.check_output([candidate, *map(str, args)], stderr=None)
     raise ValueError("Install OpenSSL 3 (brew install openssl@3) or set PHK_OPENSSL.")
 
+def target_platform(action):
+    # These are signed runtime profiles, independent of the author's workstation.
+    return {"native.toggle": "macos", "native.window": "macos", "web.offline": "web"}[action]
+
+
 def encode(obj):
     return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
@@ -157,7 +162,7 @@ def pack_window(manifest, app, key, dest):
                     with (contents / entry["path"]).open("rb") as f:
                         shutil.copyfileobj(f, stream, 1 << 20)
         output.replace(dest)
-    print(dest, "author fingerprint", hashlib.sha256(public).hexdigest())
+    print(dest, "platform:", target_platform(manifest["action"]), "author fingerprint", hashlib.sha256(public).hexdigest())
 
 def pack(folder, key, dest, app=None):
     m = json.loads((folder/"manifest.json").read_text())
@@ -204,7 +209,7 @@ def pack(folder, key, dest, app=None):
         with zipfile.ZipFile(output,"w",compression=zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("plugin.json",envelope)
         output.replace(dest)
-    print(dest, "author fingerprint",hashlib.sha256(public).hexdigest())
+    print(dest, "platform:", target_platform(m["action"]), "author fingerprint", hashlib.sha256(public).hexdigest())
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

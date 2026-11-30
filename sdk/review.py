@@ -12,7 +12,7 @@ from pathlib import Path
 import tempfile
 import uuid
 import zipfile
-from phk import b64, encode, identity, openssl, sign, validate_icon
+from phk import b64, encode, identity, openssl, sign, target_platform, validate_icon
 
 def verify(data, signature, public):
     if len(public)!=32: raise ValueError("Invalid public key")
@@ -158,7 +158,7 @@ def publish(package, directory, key, receipt, m, public):
         for block in iter(lambda: source.read(MIB), b""):
             digest.update(block)
     filename=f'{m["id"]}-{m["build"]}.phk'
-    entry=dict(id=m["id"],name=m["name"],summary=m["summary"],authorName=m["authorName"],
+    entry=dict(id=m["id"],platform=target_platform(m["action"]),name=m["name"],summary=m["summary"],authorName=m["authorName"],
                authorKey=b64(public),build=m["build"],minimumHostBuild=24 if m["format"] in (5, 6) else (23 if icon is not None else 20),filename=filename,
                size=package.stat().st_size,sha256=digest.hexdigest(),receiptSHA256=sha256(receipt).hexdigest())
     if m["format"] in (5, 6):

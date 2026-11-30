@@ -1,5 +1,8 @@
 # Build a tool you can install in Happy Horse
 
+After packaging, the tool reports its target. Native windows and menu switches target `macos`. Offline pages target `web` and work in Happy Horse clients with an offline web runtime. Review derives the catalog target from the signed package automatically.
+
+
 Use an Apple silicon Mac running macOS 15 or later and **Happy Horse build 20** (a locally supplied test build). Public build 19 cannot install PHK files. This profile runs a self-contained HTML/CSS/JavaScript page inside a Happy Horse window.
 
 For an existing native Mac tool such as a PDF converter, use the [build 22 native window guide and skill packager](../skill/niuma-app/references/native-window.md) for local installation.
