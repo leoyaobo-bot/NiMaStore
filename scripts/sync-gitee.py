@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ import uuid
 
 API = "https://gitee.com/api/v5/repos/"
 LIMIT = 100_000_000
+GIT_FILE_LIMIT = 50_000_000
 
 
 def safe_name(name):
@@ -115,7 +117,7 @@ def store_plan(root):
             raise ValueError("App size mismatch or Gitee attachment limit exceeded: " + name)
         title = entry.get("name", {}).get("zh-Hans", app_id)
         releases.append({"tag": f"app-{app_id}-{build}", "name": f"{title} · {build}",
-                         "body": "Published app package mirrored byte-for-byte from GitHub NiuMaStore/apps. Verify against the original signed catalog and package.",
+                         "body": "Published app package mirrored byte-for-byte from GitHub NiMaStore/apps. Verify against the original signed catalog and package.",
                          "prerelease": False, "assets": [{"name": name, "path": str(path), "sha256": entry["sha256"]}]})
     return releases
 
@@ -169,13 +171,82 @@ def client_plan(repository, directory, selected):
     return list(reversed(releases))
 
 
-def push_git(root, target, directory):
+def git_environment(directory):
     askpass = directory / "askpass.sh"
     askpass.write_text('#!/bin/sh\ncase "$1" in *sername*) printf "%s\\n" "leoyaobo";; *) printf "%s\\n" "$GITEE_TOKEN";; esac\n')
     askpass.chmod(0o700)
-    env = dict(os.environ, GIT_ASKPASS=str(askpass), GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+    return dict(os.environ, GIT_ASKPASS=str(askpass), GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+
+
+def push_git(root, target, directory):
+    env = git_environment(directory)
     subprocess.run(["git", "-C", str(root), "-c", "credential.helper=", "push",
                     "https://gitee.com/" + target + ".git", "HEAD:refs/heads/main", "--tags"], env=env, check=True)
+
+
+def tracked_files(root):
+    return [name for name in subprocess.check_output(["git", "-C", str(root), "ls-files", "-z"]).decode().split("\0") if name]
+
+
+def snapshot_plan(root):
+    files, excluded = {}, []
+    for name in tracked_files(root):
+        path = root / name
+        if name == ".gitee-mirror.json" or path.is_symlink():
+            raise ValueError("Unsupported source symlink or reserved mirror filename")
+        size, sha = path.stat().st_size, digest(path)
+        if size > GIT_FILE_LIMIT:
+            excluded.append({"path": name, "size": size, "sha256": sha})
+        else:
+            files[name] = sha
+    return files, excluded
+
+
+def validate_snapshot(root, manifest):
+    names = set(tracked_files(root)) - {".gitee-mirror.json"}
+    if names != set(manifest["files"]):
+        raise RuntimeError("Gitee mirror edited outside sync; refusing overwrite")
+    for name in names:
+        path = root / name
+        if path.is_symlink() or not path.is_file() or digest(path) != manifest["files"][name]:
+            raise RuntimeError("Gitee mirror edited outside sync; refusing overwrite")
+
+
+def push_store_snapshot(root, target, directory, source_commit):
+    # Gitee community Git blobs are limited to 50 MB. Keep canonical history
+    # on GitHub; publish a provenance-recorded, fast-forward-only source mirror.
+    files, excluded = snapshot_plan(root)
+    mirror = directory / "mirror"
+    subprocess.run(["git", "init", "-q", str(mirror)], check=True)
+    env = git_environment(directory)
+    url = "https://gitee.com/" + target + ".git"
+    heads = subprocess.check_output(["git", "ls-remote", "--heads", url, "refs/heads/main"], env=env, text=True)
+    if heads.strip():
+        subprocess.run(["git", "-C", str(mirror), "fetch", "--quiet", url, "main"], env=env, check=True)
+        subprocess.run(["git", "-C", str(mirror), "switch", "--detach", "FETCH_HEAD"], check=True)
+        marker = mirror / ".gitee-mirror.json"
+        if not marker.is_file():
+            raise RuntimeError("Existing Gitee main is not a managed mirror; refusing overwrite")
+        validate_snapshot(mirror, json.loads(marker.read_bytes()))
+        for name in tracked_files(mirror):
+            (mirror / name).unlink()
+    for name in files:
+        destination = mirror / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / name, destination)
+    manifest = {"schema": 1, "source_repository": "https://github.com/leoyaobo-bot/NiMaStore",
+                "source_commit": source_commit, "files": files, "external_files": excluded,
+                "note": "Git files above 50 MB remain in canonical GitHub history. Published .phk packages are mirrored unchanged as Gitee Release attachments."}
+    (mirror / ".gitee-mirror.json").write_text(json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n")
+    subprocess.run(["git", "-C", str(mirror), "add", "--force", "--all"], check=True)
+    changed = subprocess.run(["git", "-C", str(mirror), "diff", "--cached", "--quiet"]).returncode
+    if changed:
+        subprocess.run(["git", "-C", str(mirror), "-c", "user.name=GitHub Mirror", "-c", "user.email=mirror@users.noreply.github.com",
+                        "commit", "-q", "-m", "Mirror GitHub " + source_commit], check=True)
+    commit = subprocess.check_output(["git", "-C", str(mirror), "rev-parse", "HEAD"], text=True).strip()
+    subprocess.run(["git", "-C", str(mirror), "-c", "credential.helper=", "push", url, "HEAD:refs/heads/main"], env=env, check=True)
+    print(f"Store source snapshot {source_commit}: {len(files)} files, {len(excluded)} large blobs recorded in .gitee-mirror.json", flush=True)
+    return commit
 
 
 def publish(target, release, commit, directory):
@@ -221,14 +292,17 @@ def main():
         raise ValueError("Set GITEE_TOKEN or the legacy GITEE Actions secret")
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
-        repository = "leoyaobo-bot/NiMa" if args.kind == "client" else "leoyaobo-bot/NiuMaStore"
+        repository = "leoyaobo-bot/NiMa" if args.kind == "client" else "leoyaobo-bot/NiMaStore"
         releases = store_plan(args.root) if args.kind == "store" else client_plan(repository, directory, channel_tags(args.root))
         if args.plan_only:
             print(json.dumps(releases, ensure_ascii=False))
             return
         commit = subprocess.check_output(["git", "-C", str(args.root), "rev-parse", "HEAD"], text=True).strip()
-        push_git(args.root, args.target, directory)
-        print("Git main/tags synchronized: " + commit, flush=True)
+        if args.kind == "store":
+            commit = push_store_snapshot(args.root, args.target, directory, commit)
+        else:
+            push_git(args.root, args.target, directory)
+        print("Git source mirror synchronized: " + commit, flush=True)
         for release in releases:
             publish(args.target, release, commit, directory)
         print(f"PASS {args.target}: {len(releases)} releases synchronized and anonymously verified", flush=True)

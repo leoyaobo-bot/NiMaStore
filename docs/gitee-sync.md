@@ -6,7 +6,7 @@ GitHub 主源自动同步到 https://gitee.com/leoyaobo/ni-ma-store 。工作流
 
 在 GitHub Actions repository secrets 配置 `GITEE_TOKEN`，或兼容现有 `GITEE`。该令牌只通过环境变量交给任务，Git 推送使用临时 askpass，Gitee API 写操作使用请求体，不把令牌写入仓库或 URL。GitHub token 权限仅 contents:read；不在 Pull Request 上运行带凭据同步。
 
-普通推送 main 与标签，不强推、不删除镜像额外分支或标签。Gitee main 应作为只读镜像维护；若自行修改造成分叉，任务会停止，交由维护者处理。
+NiMa 普通推送 main 与原标签。市场因 Gitee 社区版 Git 单文件50MB限制，使用独立 main 源码快照：复制50MB以内的跟踪文件，保留原始清单/签名字节；在 .gitee-mirror.json 记录 GitHub 源提交、文件摘要及未放进 Git 的大资源清单。市场不推含大文件的原 Git 历史/标签，已上架完整 .phk 仍通过 Release 附件提供，包本身不裁剪。作者工程中超过50MB的原始资源仍保留在GitHub，本次不会声称它们也已进入Gitee Git。两种模式都不强推、不删除历史；若镜像被手动修改则停止，避免覆盖。
 
 ## 附件与验证
 

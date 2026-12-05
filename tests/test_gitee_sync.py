@@ -111,6 +111,31 @@ class SyncPlanningTests(unittest.TestCase):
             with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "release", "GITHUB_EVENT_PATH": str(event)}):
                 self.assertEqual(SYNC.channel_tags(root), {"v0.1.9", "v0.1.8-test", "v0.2.0"})
 
+    def test_store_snapshot_excludes_large_git_blobs_and_records_digest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / "source.txt").write_bytes(b"ok")
+            (root / "large.phk").write_bytes(b"large package")
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            with patch.object(SYNC, "GIT_FILE_LIMIT", 5):
+                files, excluded = SYNC.snapshot_plan(root)
+            self.assertEqual(files, {"source.txt": hashlib.sha256(b"ok").hexdigest()})
+            self.assertEqual(excluded, [{"path": "large.phk", "size": 13, "sha256": hashlib.sha256(b"large package").hexdigest()}])
+
+    def test_store_snapshot_refuses_unexpected_target_edits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / "source.txt").write_bytes(b"original")
+            manifest = {"files": {"source.txt": hashlib.sha256(b"original").hexdigest()}}
+            (root / ".gitee-mirror.json").write_text(json.dumps(manifest))
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            SYNC.validate_snapshot(root, manifest)
+            (root / "source.txt").write_bytes(b"manual edit")
+            with self.assertRaisesRegex(RuntimeError, "outside sync"):
+                SYNC.validate_snapshot(root, manifest)
+
 
 if __name__ == "__main__":
     unittest.main()
