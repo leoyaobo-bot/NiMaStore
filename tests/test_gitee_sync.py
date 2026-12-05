@@ -86,6 +86,31 @@ class SyncPlanningTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "refusing overwrite"):
                 SYNC.publish("leoyaobo/ni-ma", release, "commit", Path(temp))
 
+    def test_package_upload_allows_slow_cross_region_transfer(self):
+        timeouts = []
+
+        def receive(request, timeout):
+            timeouts.append(timeout)
+            return io.BytesIO(b'{"id": 1}')
+
+        with tempfile.TemporaryDirectory() as temp:
+            package = Path(temp) / "example.phk"
+            package.write_bytes(b"package")
+            with patch.dict(os.environ, {"GITEE_TOKEN": "test-credential"}), patch.object(SYNC.urllib.request, "urlopen", receive):
+                SYNC.api("https://gitee.com/api/v5/repos/leoyaobo/ni-ma/releases/1/attach_files", "POST", {}, file=package)
+        self.assertEqual(timeouts, [900])
+
+    def test_client_syncs_channel_versions_and_published_event(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "channels").mkdir()
+            for channel, tag in [("stable", "v0.1.9"), ("test", "v0.1.8-test")]:
+                (root / "channels" / (channel + ".json")).write_text(json.dumps({"manifest": {"release": {"downloadURL": "https://github.com/leoyaobo-bot/NiMa/releases/download/" + tag + "/app.dmg"}}}))
+            event = root / "event.json"
+            event.write_text(json.dumps({"release": {"tag_name": "v0.2.0"}}))
+            with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "release", "GITHUB_EVENT_PATH": str(event)}):
+                self.assertEqual(SYNC.channel_tags(root), {"v0.1.9", "v0.1.8-test", "v0.2.0"})
+
 
 if __name__ == "__main__":
     unittest.main()

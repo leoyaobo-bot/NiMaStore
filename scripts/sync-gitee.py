@@ -56,7 +56,7 @@ def api(url, method="GET", fields=None, file=None):
         headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=240) as response:
+            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=900 if file else 240) as response:
                 return json.load(response)
         except urllib.error.HTTPError as error:
             if error.code == 404 and method == "GET":
@@ -65,9 +65,9 @@ def api(url, method="GET", fields=None, file=None):
             # uploads or create duplicate releases automatically.
             if method != "GET" or error.code < 500 or attempt == 2:
                 raise RuntimeError(f"API {method} {urllib.parse.urlparse(url).path}: HTTP {error.code}") from None
-        except urllib.error.URLError:
+        except urllib.error.URLError as error:
             if method != "GET" or attempt == 2:
-                raise RuntimeError(f"API {method} {urllib.parse.urlparse(url).path}: network error") from None
+                raise RuntimeError(f"API {method} {urllib.parse.urlparse(url).path}: network error ({type(error.reason).__name__})") from None
         time.sleep(2 ** attempt)
 
 
@@ -120,7 +120,22 @@ def store_plan(root):
     return releases
 
 
-def client_plan(repository, directory):
+def channel_tags(root):
+    tags = set()
+    for path in sorted((root / "channels").glob("*.json")):
+        release = json.loads(path.read_bytes())["manifest"].get("release")
+        if release:
+            parts = urllib.parse.urlparse(release["downloadURL"]).path.split("/")
+            if len(parts) != 7 or parts[3:5] != ["releases", "download"]:
+                raise ValueError("Invalid channel download path")
+            tags.add(urllib.parse.unquote(parts[5]))
+    if os.environ.get("GITHUB_EVENT_NAME") == "release":
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+        tags.add(event["release"]["tag_name"])
+    return tags
+
+
+def client_plan(repository, directory, selected):
     releases = []
     page = 1
     while True:
@@ -128,7 +143,7 @@ def client_plan(repository, directory):
         if not isinstance(items, list):
             raise RuntimeError("Cannot read GitHub releases")
         for item in items:
-            if item["draft"]:
+            if item["draft"] or item["tag_name"] not in selected:
                 continue
             assets = []
             for asset in item["assets"]:
@@ -148,6 +163,9 @@ def client_plan(repository, directory):
         if len(items) < 100:
             break
         page += 1
+    missing = selected - {release["tag"] for release in releases}
+    if missing:
+        raise ValueError("Channel release is not published: " + ", ".join(sorted(missing)))
     return list(reversed(releases))
 
 
@@ -204,7 +222,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
         repository = "leoyaobo-bot/NiMa" if args.kind == "client" else "leoyaobo-bot/NiuMaStore"
-        releases = store_plan(args.root) if args.kind == "store" else client_plan(repository, directory)
+        releases = store_plan(args.root) if args.kind == "store" else client_plan(repository, directory, channel_tags(args.root))
         if args.plan_only:
             print(json.dumps(releases, ensure_ascii=False))
             return
