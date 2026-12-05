@@ -103,7 +103,7 @@ class SyncPlanningTests(unittest.TestCase):
         self.assertEqual(commands[0][0], ["curl", "-q", "--config", "-"])
         self.assertNotIn("test-credential", " ".join(commands[0][0]))
         self.assertIn('form-string = "access_token=test-credential"', commands[0][1]["input"])
-        self.assertIn("max-time = 900", commands[0][1]["input"])
+        self.assertIn("max-time = 5400", commands[0][1]["input"])
 
     def test_client_syncs_channel_versions_and_published_event(self):
         with tempfile.TemporaryDirectory() as temp:

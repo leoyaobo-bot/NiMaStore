@@ -45,14 +45,14 @@ def upload_file(url, fields, file):
 
     marker = "\n--NIMA-UPLOAD-STATS--\n"
     lines = ["url = " + quoted(url), 'request = "POST"', "silent", "show-error", "fail",
-             "connect-timeout = 30", "max-time = 900", 'header = "Accept: application/json"',
+             "connect-timeout = 30", "max-time = 5400", 'header = "Accept: application/json"',
              "write-out = " + quoted(marker + "%{http_code} %{size_upload} %{speed_upload} %{time_total} %{time_starttransfer}")]
     for key, value in fields.items():
         lines.append("form-string = " + quoted(key + "=" + str(value)))
     path = str(file.resolve()).replace('\\', '\\\\').replace('"', '\\"')
     lines.append("form = " + quoted('file=@"' + path + '";filename="' + name + '";type=application/octet-stream'))
     result = subprocess.run(["curl", "-q", "--config", "-"], input="\n".join(lines) + "\n",
-                            text=True, capture_output=True, timeout=930)
+                            text=True, capture_output=True, timeout=5430)
     body, found, statistics = result.stdout.rpartition(marker)
     values = statistics.strip().split() if found else []
     try:
@@ -146,7 +146,7 @@ def store_plan(root):
         releases.append({"tag": f"app-{app_id}-{build}", "name": f"{title} · {build}",
                          "body": "Published app package mirrored byte-for-byte from GitHub NiMaStore/apps. Verify against the original signed catalog and package.",
                          "prerelease": False, "assets": [{"name": name, "path": str(path), "sha256": entry["sha256"]}]})
-    return releases
+    return sorted(releases, key=lambda release: Path(release["assets"][0]["path"]).stat().st_size)
 
 
 def channel_tags(root):
