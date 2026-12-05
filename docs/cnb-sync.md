@@ -1,5 +1,7 @@
 # CNB 发布镜像
 
+2026-12-05：现行自动镜像仅为 GitHub → CNB。Gitee 工作流已关闭并移除，不再自动同步。
+
 主源保持 GitHub leoyaobo-bot/NiMa、leoyaobo-bot/NiMaStore；目标为公开 CNB MR.Y/NiMa、MR.Y/NiMaStore。仅发布同步，客户端/市场的镜像选择和地址映射由其负责人实现。
 
 `Sync to CNB` 在 main/标签推送、Release 发布/编辑时运行，也支持 Actions → Run workflow 手动补同步。仅需两个 GitHub 仓库各自的 CNB_TOKEN Secret；日常任务不依赖 agent。令牌只需对应 CNB 仓库的 Git 代码推送与 Release 读写权限（repo-code、repo-release），不授予删除仓库、组织管理权限。CNB_TOKEN 使用环境变量、临时 Git askpass 或 CNB API Authorization，不写源码、URL、命令行参数；GitHub token 只读。

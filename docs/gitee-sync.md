@@ -1,4 +1,6 @@
-# Gitee 发布同步
+# Gitee 发布同步（已停用）
+
+2026-12-05：按用户要求关闭 Gitee 同步，移除 GitHub Actions 工作流并取消存量任务。后续仅保留 GitHub → CNB 自动同步，见 [cnb-sync.md](cnb-sync.md)。Gitee 已有仓库和附件保留；下文仅为历史流程，不再执行。
 
 GitHub 主源自动同步到 https://gitee.com/leoyaobo/ni-ma-store 。工作流 `Sync to Gitee` 在 main/标签推送、Release 发布或编辑时触发，也可从 Actions 页面手动 Run workflow。任务在 GitHub 执行，日常无需 agent。
 
