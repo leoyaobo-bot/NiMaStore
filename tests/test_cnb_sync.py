@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import urllib.parse
 from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location('sync_cnb', Path(__file__).resolve().parents[1] / 'scripts/sync-cnb.py')
@@ -91,6 +92,18 @@ class CNBSyncTests(unittest.TestCase):
         self.assertEqual(events[1], ('PUT', b'signed bytes'))
         self.assertTrue(events[2][0].endswith('?ttl=0'))
         self.assertEqual(events[2][1], 'POST')
+
+    def test_confirmation_keeps_query_without_duplicating_ttl(self):
+        calls = []
+        def remote(url, method='GET', fields=None):
+            calls.append(url)
+            return {'upload_url':'https://bucket.myqcloud.com/file',
+                    'verify_url':BASE+'/1/asset-upload-confirmation/token/file?ttl=0&overwrite=false'}
+        with tempfile.TemporaryDirectory() as temp, patch.object(SYNC,'api',remote), patch.object(SYNC,'put_file'):
+            package = Path(temp)/'example.phk'; package.write_bytes(b'signed bytes')
+            SYNC.upload(BASE,'1',package)
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(calls[-1]).query)
+        self.assertEqual(query, {'ttl':['0'],'overwrite':['false']})
 
     def test_untrusted_confirmation_never_receives_token(self):
         signed = {'upload_url':'https://bucket.myqcloud.com/file', 'verify_url':'https://other.example/confirm'}

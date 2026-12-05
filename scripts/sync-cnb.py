@@ -93,10 +93,15 @@ def upload(base, release_id, file):
     parsed = urllib.parse.urlsplit(verify)
     expected = urllib.parse.urlsplit(endpoint).path + '/asset-upload-confirmation/'
     if (parsed.scheme != 'https' or parsed.netloc != 'api.cnb.cool' or
-            not parsed.path.startswith(expected) or parsed.query or parsed.fragment):
+            not parsed.path.startswith(expected) or parsed.fragment):
         raise ValueError('Refusing untrusted upload confirmation URL')
+    query = dict(urllib.parse.parse_qsl(parsed.query, keep_blank_values=True))
+    if query.get('overwrite', 'false').lower() != 'false':
+        raise ValueError('Refusing confirmation that permits attachment overwrite')
+    query['ttl'] = '0'
+    verify = urllib.parse.urlunsplit(parsed._replace(query=urllib.parse.urlencode(query)))
     put_file(signed['upload_url'], file)
-    api(verify + '?ttl=0', 'POST')
+    api(verify, 'POST')
 
 
 def publish(target, release, commit, directory):
