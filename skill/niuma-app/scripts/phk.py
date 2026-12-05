@@ -113,12 +113,23 @@ def native_program(folder):
             raise ValueError("Compiled program exceeds 512 KiB.")
         return b64(exe.read_bytes())
 
+def managed_window(plist):
+    if "NiMaManagedWindow" not in plist:
+        return None
+    if (plist["NiMaManagedWindow"] != "1" or plist.get("LSUIElement") is not True
+            or plist.get("LSBackgroundOnly", False) is not False):
+        raise ValueError('Managed windows require NiMaManagedWindow="1", LSUIElement=true and no LSBackgroundOnly.')
+    return "1"
+
+
 def pack_window(manifest, app, key, dest):
     if app is None or manifest.pop("permissions") != ["native.application"]:
         raise ValueError("Supply --app Tool.app and declare native.application.")
     del manifest["type"]
     contents = app / "Contents"
     plist = plistlib.loads((contents / "Info.plist").read_bytes())
+    if managed_window(plist):
+        manifest["managedWindow"] = "1"
     if (plist.get("CFBundleIdentifier") != "local.niuma.plugin." + manifest["id"]
             or plist.get("CFBundleExecutable") != "PluginApp"):
         raise ValueError("Set CFBundleIdentifier to local.niuma.plugin.<id> and CFBundleExecutable to PluginApp.")

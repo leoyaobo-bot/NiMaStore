@@ -2,15 +2,15 @@
 
 在一个空的作者工作区开启对话，把这句话发给新 agent：
 
-> 请安装这个 GitHub 链接中的 NiuMaStore 技能：https://github.com/leoyaobo-bot/NiuMaStore/tree/main/skill/niuma-app
+> 请安装这个 GitHub 链接中的 NiuMaStore 技能：https://github.com/leoyaobo-bot/NiMaStore/tree/main/skill/niuma-app
 
 安装后在技能选择器里搜索 **NiuMaStore**，或在 Codex 输入 `$niuma-app`。例如：
 
-> 用 NiuMaStore 把我已有的 PDF 工具打成 .phk。我用快乐马构建 22 本地试装，请沿用我的独立工程和离线资源。
+> 用 NiuMaStore 把我已有的 PDF 工具打成 .phk。按 NiMa 构建 27 的托管窗口规范适配，我在本地试装，请沿用我的独立工程和离线资源。
 
-网页工具从构建 20 起可试装，Swift 菜单开关从构建 21 起可试装。[原生窗口应用](niuma-app/references/native-window.md)从构建 22 起可试装。技能目录内含配套的 scripts/phk.py、作者指南和 Swift 示例。三个类型共用图标规则：在打包输入的 `manifest.json` 旁放置 `icon.png` 即可，带图标的包使用构建 23 或更新的兼容客户端。三种类型均可投稿，原生应用的市场安装与更新需要快乐马构建 24 或更高。首次制作工具时再检查依赖。这里的 .phk 由作者自己签名，原型和源码都放在独立工作区。
+网页工具从构建 20 起可试装，Swift 菜单开关从构建 21 起可试装。[原生窗口应用](niuma-app/references/native-window.md)从构建 22 起可试装。技能目录内含配套的 scripts/phk.py、作者指南和 Swift 示例。三个类型共用图标规则：在打包输入的 `manifest.json` 旁放置 `icon.png` 即可，带图标的包使用构建 23 或更新的兼容客户端。三种类型均可投稿，原生应用的市场安装与更新需要快乐马构建 24 或更高。托管窗口需要 NiMa 构建 27 或更高版本。首次制作工具时再检查依赖。这里的 .phk 由作者自己签名，原型和源码都放在独立工作区。
 
-[可安装的技能目录](niuma-app/) · [技能说明](niuma-app/SKILL.md) · [可选 ZIP 包](https://raw.githubusercontent.com/leoyaobo-bot/NiuMaStore/main/skill/niuma-app.zip)
+[可安装的技能目录](niuma-app/) · [技能说明](niuma-app/SKILL.md) · [可选 ZIP 包](https://raw.githubusercontent.com/leoyaobo-bot/NiMaStore/main/skill/niuma-app.zip)
 
 ## 以后如何更新？
 

@@ -13,7 +13,7 @@ import tempfile
 from uuid import UUID, uuid4
 import zipfile
 
-REMOTE = "https://github.com/leoyaobo-bot/NiuMaStore.git"
+REMOTE = "https://github.com/leoyaobo-bot/NiMaStore.git"
 REQUIRED = ("SKILL.md", "workflow.md", "scripts/phk.py", "scripts/start_task.py")
 
 

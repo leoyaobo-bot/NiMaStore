@@ -12,7 +12,7 @@ from pathlib import Path
 import tempfile
 import uuid
 import zipfile
-from phk import b64, encode, identity, openssl, sign, target_platform, validate_icon
+from phk import managed_window, b64, encode, identity, openssl, sign, target_platform, validate_icon
 
 def verify(data, signature, public):
     if len(public)!=32: raise ValueError("Invalid public key")
@@ -81,6 +81,8 @@ def check_window(stream, manifest, app):
     if stream.read(1) or not {"info.plist", "macos/pluginapp", "_codesignature/coderesources"} <= names:
         raise ValueError("Window payload does not match inventory")
     plist = plistlib.loads((contents / "Info.plist").read_bytes())
+    if managed_window(plist) != manifest.get("managedWindow"):
+        raise ValueError("Managed window declaration mismatch")
     if (plist.get("CFBundleIdentifier") != "local.niuma.plugin." + manifest["id"]
             or plist.get("CFBundleExecutable") != "PluginApp"):
         raise ValueError("Window app identity mismatch")
@@ -122,7 +124,9 @@ def inspect_package(package, stage):
             else:
                 raise ValueError("Unexpected PHK structure")
     field = {4: "html", 5: "program", 6: "files"}[m["format"]]
-    if set(m) - {"iconPNG"} != {"format", "action", "permissions", "id", "build", "name", "summary", "authorName", field}:
+    if "managedWindow" in m and (m["format"] != 6 or m["managedWindow"] != "1"):
+        raise ValueError("Unsupported managed window")
+    if set(m) - {"iconPNG", "managedWindow"} != {"format", "action", "permissions", "id", "build", "name", "summary", "authorName", field}:
         raise ValueError("Unexpected manifest fields")
     return receipt, m, public
 
@@ -159,7 +163,7 @@ def publish(package, directory, key, receipt, m, public):
             digest.update(block)
     filename=f'{m["id"]}-{m["build"]}.phk'
     entry=dict(id=m["id"],platform=target_platform(m["action"]),name=m["name"],summary=m["summary"],authorName=m["authorName"],
-               authorKey=b64(public),build=m["build"],minimumHostBuild=24 if m["format"] in (5, 6) else (23 if icon is not None else 20),filename=filename,
+               authorKey=b64(public),build=m["build"],minimumHostBuild=27 if "managedWindow" in m else 24 if m["format"] in (5, 6) else (23 if icon is not None else 20),filename=filename,
                size=package.stat().st_size,sha256=digest.hexdigest(),receiptSHA256=sha256(receipt).hexdigest())
     if m["format"] in (5, 6):
         entry["action"] = m["action"]

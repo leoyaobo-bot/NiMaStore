@@ -14,6 +14,6 @@
 | `sdk/` | 作者打包工具与维护者的市场清单签名工具。 |
 | `skill/` | 供 AI 开发工具使用的接入技能。 |
 
-作者投稿、更新或下架时，请用自己的 GitHub 账号从 Fork 提交 Pull Request，附作者公钥指纹。网页应用、原生菜单开关和原生窗口均可投稿。原生工具从构建 24 起可通过市场安装。维护者核对提交人与签名归属、审阅源码和权限，并在 macOS 上试装原生工具。通过审核后，在仓库根目录运行 `python3 sdk/review.py <已审核的包.phk> apps --key <市场私钥路径>`，将原包和签名清单一起提交。新增文件只有写入签名清单后才会出现在客户端。私钥保存在仓库之外。
+作者投稿、更新或下架时，请用自己的 GitHub 账号从 Fork 提交 Pull Request，附作者公钥指纹。网页应用、原生菜单开关和原生窗口均可投稿。普通原生工具从构建 24 起可通过市场安装。[托管窗口应用](skill/niuma-app/references/native-window.md)需要 NiMa 构建 27 或更高版本。维护者核对提交人与签名归属、审阅源码和权限，并在 macOS 上试装原生工具。通过审核后，在仓库根目录运行 `python3 sdk/review.py <已审核的包.phk> apps --key <市场私钥路径>`，将原包和签名清单一起提交。新增文件只有写入签名清单后才会出现在客户端。私钥保存在仓库之外。
 
 [第三方作者指南](docs/quick-start.md) · [English author guide](docs/quick-start.en.md) · [AI 接入技能](skill/)

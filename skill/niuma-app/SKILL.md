@@ -1,6 +1,6 @@
 ---
 name: niuma-app
-description: NiuMaStore 快乐马第三方应用开发技能。用户提到 @NiuMaStore、想为快乐马制作离线网页工具、独立 Swift 菜单开关或原生窗口应用、打包和本地试装 .phk、调整已有工具或选择投稿时使用。适用于独立作者工程。
+description: NiuMaStore 快乐马第三方应用开发技能。用户提到 NiMaStore、@NiuMaStore、想将已有工具适配 NiMa 托管窗口、想为快乐马制作离线网页工具、独立 Swift 菜单开关或原生窗口应用、打包和本地试装 .phk、调整已有工具或选择投稿时使用。适用于独立作者工程。
 ---
 
 # NiuMaStore · 开始使用
