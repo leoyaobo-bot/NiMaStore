@@ -86,19 +86,24 @@ class SyncPlanningTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "refusing overwrite"):
                 SYNC.publish("leoyaobo/ni-ma", release, "commit", Path(temp))
 
-    def test_package_upload_allows_slow_cross_region_transfer(self):
-        timeouts = []
+    def test_package_upload_streams_file_with_secret_only_on_stdin(self):
+        commands = []
 
-        def receive(request, timeout):
-            timeouts.append(timeout)
-            return io.BytesIO(b'{"id": 1}')
+        def command(args, **kwargs):
+            commands.append((args, kwargs))
+            return subprocess.CompletedProcess(args, 0, '{"id": 1}\n--NIMA-UPLOAD-STATS--\n201 7 100 0.07 0.06', '')
 
         with tempfile.TemporaryDirectory() as temp:
             package = Path(temp) / "example.phk"
             package.write_bytes(b"package")
-            with patch.dict(os.environ, {"GITEE_TOKEN": "test-credential"}), patch.object(SYNC.urllib.request, "urlopen", receive):
-                SYNC.api("https://gitee.com/api/v5/repos/leoyaobo/ni-ma/releases/1/attach_files", "POST", {}, file=package)
-        self.assertEqual(timeouts, [900])
+            with patch.dict(os.environ, {"GITEE_TOKEN": "test-credential"}), patch.object(SYNC.subprocess, "run", command), patch.object(SYNC.urllib.request, "urlopen", return_value=io.BytesIO(b'{"id": 1}')):
+                result = SYNC.api("https://gitee.com/api/v5/repos/leoyaobo/ni-ma/releases/1/attach_files", "POST", {}, file=package)
+        self.assertEqual(result["id"], 1)
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(commands[0][0], ["curl", "-q", "--config", "-"])
+        self.assertNotIn("test-credential", " ".join(commands[0][0]))
+        self.assertIn('form-string = "access_token=test-credential"', commands[0][1]["input"])
+        self.assertIn("max-time = 900", commands[0][1]["input"])
 
     def test_client_syncs_channel_versions_and_published_event(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -4,6 +4,7 @@ import argparse
 import base64
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -35,25 +36,51 @@ def digest(path):
     return result.hexdigest()
 
 
+def upload_file(url, fields, file):
+    file = Path(file)
+    name = safe_name(file.name)
+
+    def quoted(value):
+        return '"' + str(value).replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n').replace('\r', '\\r') + '"'
+
+    marker = "\n--NIMA-UPLOAD-STATS--\n"
+    lines = ["url = " + quoted(url), 'request = "POST"', "silent", "show-error", "fail",
+             "connect-timeout = 30", "max-time = 900", 'header = "Accept: application/json"',
+             "write-out = " + quoted(marker + "%{http_code} %{size_upload} %{speed_upload} %{time_total} %{time_starttransfer}")]
+    for key, value in fields.items():
+        lines.append("form-string = " + quoted(key + "=" + str(value)))
+    path = str(file.resolve()).replace('\\', '\\\\').replace('"', '\\"')
+    lines.append("form = " + quoted('file=@"' + path + '";filename="' + name + '";type=application/octet-stream'))
+    result = subprocess.run(["curl", "-q", "--config", "-"], input="\n".join(lines) + "\n",
+                            text=True, capture_output=True, timeout=930)
+    body, found, statistics = result.stdout.rpartition(marker)
+    values = statistics.strip().split() if found else []
+    try:
+        if len(values) != 5:
+            raise ValueError()
+        status = int(values[0])
+        sent, speed, elapsed, first = map(float, values[1:])
+        if not all(math.isfinite(value) and value >= 0 for value in (sent, speed, elapsed, first)):
+            raise ValueError()
+    except ValueError:
+        raise RuntimeError("Attachment upload failed: invalid transfer statistics") from None
+    summary = f"HTTP {status}, sent {sent:.0f} bytes, {speed:.0f} B/s, total {elapsed:.3f}s, first response {first:.3f}s"
+    if result.returncode or not (200 <= status < 300):
+        raise RuntimeError(f"Attachment upload failed (curl {result.returncode}; {summary})")
+    print("Uploaded " + name + ": " + summary, flush=True)
+    return json.loads(body)
+
+
 def api(url, method="GET", fields=None, file=None):
     headers = {"User-Agent": "NiMa-Gitee-Sync", "Accept": "application/json"}
     data = None
     if fields is not None:
         fields = dict(fields)
         fields["access_token"] = os.environ["GITEE_TOKEN"]
-        if file:
-            boundary = "nima-" + uuid.uuid4().hex
-            parts = []
-            for key, value in fields.items():
-                parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
-            name = safe_name(Path(file).name)
-            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode())
-            parts.extend([Path(file).read_bytes(), f"\r\n--{boundary}--\r\n".encode()])
-            data = b"".join(parts)
-            headers["Content-Type"] = "multipart/form-data; boundary=" + boundary
-        else:
-            data = urllib.parse.urlencode(fields).encode()
-            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        if file is not None:
+            return upload_file(url, fields, file)
+        data = urllib.parse.urlencode(fields).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
     if url.startswith("https://api.github.com/") and os.environ.get("GH_TOKEN"):
         headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
     for attempt in range(3):
