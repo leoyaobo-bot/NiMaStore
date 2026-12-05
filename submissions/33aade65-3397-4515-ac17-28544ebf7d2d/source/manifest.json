@@ -1,0 +1,17 @@
+{
+  "id": "33aade65-3397-4515-ac17-28544ebf7d2d",
+  "name": {
+    "zh-Hans": "资源下载器",
+    "en": "Resource Downloader"
+  },
+  "summary": {
+    "zh-Hans": "粘贴网页链接，优先保存视频；无视频时保存正文图片，忽略封面。",
+    "en": "Save videos from a web link, or body images when no video is found. Covers are ignored."
+  },
+  "authorName": "leoyaobo-bot",
+  "build": 23,
+  "type": "native.window",
+  "permissions": [
+    "native.application"
+  ]
+}
