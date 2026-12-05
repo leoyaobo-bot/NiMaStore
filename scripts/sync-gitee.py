@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Copy public GitHub releases to Gitee without changing signed bytes."""
+import argparse
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+API = "https://gitee.com/api/v5/repos/"
+LIMIT = 100_000_000
+
+
+def safe_name(name):
+    if not name or name in (".", "..") or any(c in name for c in '/\\\r\n\x00"'):
+        raise ValueError("Unsafe filename")
+    return name
+
+
+def digest(path):
+    result = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            result.update(block)
+    return result.hexdigest()
+
+
+def api(url, method="GET", fields=None, file=None):
+    headers = {"User-Agent": "NiMa-Gitee-Sync", "Accept": "application/json"}
+    data = None
+    if fields is not None:
+        fields = dict(fields)
+        fields["access_token"] = os.environ["GITEE_TOKEN"]
+        if file:
+            boundary = "nima-" + uuid.uuid4().hex
+            parts = []
+            for key, value in fields.items():
+                parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
+            name = safe_name(Path(file).name)
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode())
+            parts.extend([Path(file).read_bytes(), f"\r\n--{boundary}--\r\n".encode()])
+            data = b"".join(parts)
+            headers["Content-Type"] = "multipart/form-data; boundary=" + boundary
+        else:
+            data = urllib.parse.urlencode(fields).encode()
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+    if url.startswith("https://api.github.com/") and os.environ.get("GH_TOKEN"):
+        headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=240) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code == 404 and method == "GET":
+                return None
+            # A POST may have succeeded before a connection error. Do not retry
+            # uploads or create duplicate releases automatically.
+            if method != "GET" or error.code < 500 or attempt == 2:
+                raise RuntimeError(f"API {method} {urllib.parse.urlparse(url).path}: HTTP {error.code}") from None
+        except urllib.error.URLError:
+            if method != "GET" or attempt == 2:
+                raise RuntimeError(f"API {method} {urllib.parse.urlparse(url).path}: network error") from None
+        time.sleep(2 ** attempt)
+
+
+def download(url, destination):
+    if not url.startswith("https://"):
+        raise ValueError("Download requires HTTPS")
+    for attempt in range(3):
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "NiMa-Gitee-Sync"})
+            with urllib.request.urlopen(request, timeout=240) as response, Path(destination).open("wb") as output:
+                if not response.url.startswith("https://"):
+                    raise ValueError("Download redirected outside HTTPS")
+                while True:
+                    block = response.read(1024 * 1024)
+                    if not block:
+                        break
+                    output.write(block)
+            return
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 2:
+                raise RuntimeError("Anonymous package download failed") from None
+            time.sleep(2 ** attempt)
+
+
+def store_plan(root):
+    envelope = json.loads((root / "apps/catalog.json").read_bytes())
+    catalog = json.loads(base64.b64decode(envelope["catalog"], validate=True))
+    releases = []
+    seen = set()
+    for entry in catalog["entries"]:
+        name = safe_name(entry["filename"])
+        app_id = str(uuid.UUID(entry["id"]))
+        build = entry["build"]
+        if not isinstance(build, int) or isinstance(build, bool) or build < 1:
+            raise ValueError("Invalid app build")
+        if name != f"{app_id}-{build}.phk" or name in seen:
+            raise ValueError("Invalid or duplicate app filename")
+        seen.add(name)
+        path = root / "apps" / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("App package must be a regular file")
+        if digest(path) != entry["sha256"]:
+            raise ValueError("SHA-256 mismatch: " + name)
+        if path.stat().st_size != entry["size"] or entry["size"] > LIMIT:
+            raise ValueError("App size mismatch or Gitee attachment limit exceeded: " + name)
+        title = entry.get("name", {}).get("zh-Hans", app_id)
+        releases.append({"tag": f"app-{app_id}-{build}", "name": f"{title} · {build}",
+                         "body": "Published app package mirrored byte-for-byte from GitHub NiuMaStore/apps. Verify against the original signed catalog and package.",
+                         "prerelease": False, "assets": [{"name": name, "path": str(path), "sha256": entry["sha256"]}]})
+    return releases
+
+
+def client_plan(repository, directory):
+    releases = []
+    page = 1
+    while True:
+        items = api(f"https://api.github.com/repos/{repository}/releases?per_page=100&page={page}")
+        if not isinstance(items, list):
+            raise RuntimeError("Cannot read GitHub releases")
+        for item in items:
+            if item["draft"]:
+                continue
+            assets = []
+            for asset in item["assets"]:
+                name = safe_name(asset["name"])
+                if asset["size"] > LIMIT:
+                    raise ValueError("Gitee attachment limit exceeded: " + name)
+                path = directory / str(asset["id"]) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                download(asset["browser_download_url"], path)
+                actual = digest(path)
+                if path.stat().st_size != asset["size"] or (asset.get("digest") and asset["digest"] != "sha256:" + actual):
+                    raise ValueError("GitHub asset digest/size mismatch: " + name)
+                assets.append({"name": name, "path": str(path), "sha256": actual})
+            releases.append({"tag": item["tag_name"], "name": item["name"] or item["tag_name"],
+                             "body": "Mirror of " + item["html_url"] + "\n\n" + (item["body"] or ""),
+                             "prerelease": item["prerelease"], "assets": assets})
+        if len(items) < 100:
+            break
+        page += 1
+    return list(reversed(releases))
+
+
+def push_git(root, target, directory):
+    askpass = directory / "askpass.sh"
+    askpass.write_text('#!/bin/sh\ncase "$1" in *sername*) printf "%s\\n" "leoyaobo";; *) printf "%s\\n" "$GITEE_TOKEN";; esac\n')
+    askpass.chmod(0o700)
+    env = dict(os.environ, GIT_ASKPASS=str(askpass), GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+    subprocess.run(["git", "-C", str(root), "-c", "credential.helper=", "push",
+                    "https://gitee.com/" + target + ".git", "HEAD:refs/heads/main", "--tags"], env=env, check=True)
+
+
+def publish(target, release, commit, directory):
+    base = API + target
+    tag = urllib.parse.quote(release["tag"], safe="")
+    existing = api(base + "/releases/tags/" + tag)
+    fields = {"tag_name": release["tag"], "name": release["name"], "body": release["body"],
+              "prerelease": str(release["prerelease"]).lower()}
+    if existing is None:
+        existing = api(base + "/releases", "POST", dict(fields, target_commitish=commit))
+    elif any(existing.get(key) != value for key, value in {"name": release["name"], "body": release["body"], "prerelease": release["prerelease"]}.items()):
+        existing = api(base + "/releases/" + str(existing["id"]), "PATCH", fields)
+    attachments = base + "/releases/" + str(existing["id"]) + "/attach_files"
+    files = api(attachments + "?per_page=100")
+    if not isinstance(files, list):
+        raise RuntimeError("Cannot list Gitee attachments")
+    for asset in release["assets"]:
+        matches = [item for item in files if item["name"] == asset["name"]]
+        if len(matches) > 1:
+            raise RuntimeError("Duplicate Gitee attachment: " + asset["name"])
+        remote = matches[0] if matches else api(attachments, "POST", {}, file=asset["path"])
+        # Read back without authentication. A successful upload alone does not
+        # establish that users who cannot reach GitHub can actually download it.
+        url = remote.get("browser_download_url") or attachments + "/" + str(remote["id"]) + "/download"
+        check = directory / "verify-package"
+        download(url, check)
+        if digest(check) != asset["sha256"]:
+            raise RuntimeError("Gitee attachment SHA-256 mismatch; refusing overwrite: " + asset["name"])
+        print(json.dumps({"tag": release["tag"], "file": asset["name"], "sha256": asset["sha256"], "download": url}, ensure_ascii=False), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("kind", choices=["client", "store"])
+    parser.add_argument("target", choices=["leoyaobo/ni-ma", "leoyaobo/ni-ma-store"])
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--plan-only", action="store_true")
+    args = parser.parse_args()
+    expected = "leoyaobo/ni-ma" if args.kind == "client" else "leoyaobo/ni-ma-store"
+    if args.target != expected:
+        raise ValueError("Source/target mismatch")
+    if not args.plan_only and not os.environ.get("GITEE_TOKEN"):
+        raise ValueError("Set GITEE_TOKEN or the legacy GITEE Actions secret")
+    with tempfile.TemporaryDirectory() as temp:
+        directory = Path(temp)
+        repository = "leoyaobo-bot/NiMa" if args.kind == "client" else "leoyaobo-bot/NiuMaStore"
+        releases = store_plan(args.root) if args.kind == "store" else client_plan(repository, directory)
+        if args.plan_only:
+            print(json.dumps(releases, ensure_ascii=False))
+            return
+        commit = subprocess.check_output(["git", "-C", str(args.root), "rev-parse", "HEAD"], text=True).strip()
+        push_git(args.root, args.target, directory)
+        print("Git main/tags synchronized: " + commit, flush=True)
+        for release in releases:
+            publish(args.target, release, commit, directory)
+        print(f"PASS {args.target}: {len(releases)} releases synchronized and anonymously verified", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        message = str(error)
+        for name in ("GITEE_TOKEN", "GH_TOKEN"):
+            if os.environ.get(name):
+                message = message.replace(os.environ[name], "[redacted]")
+        print("Sync failed: " + message, file=sys.stderr)
+        sys.exit(1)

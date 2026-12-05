@@ -1,0 +1,21 @@
+# Gitee 发布同步
+
+GitHub 主源自动同步到 https://gitee.com/leoyaobo/ni-ma-store 。工作流 `Sync to Gitee` 在 main/标签推送、Release 发布或编辑时触发，也可从 Actions 页面手动 Run workflow。任务在 GitHub 执行，日常无需 agent。
+
+## 凭据与范围
+
+在 GitHub Actions repository secrets 配置 `GITEE_TOKEN`，或兼容现有 `GITEE`。该令牌只通过环境变量交给任务，Git 推送使用临时 askpass，Gitee API 写操作使用请求体，不把令牌写入仓库或 URL。GitHub token 权限仅 contents:read；不在 Pull Request 上运行带凭据同步。
+
+普通推送 main 与标签，不强推、不删除镜像额外分支或标签。Gitee main 应作为只读镜像维护；若自行修改造成分叉，任务会停止，交由维护者处理。
+
+## 附件与验证
+
+NiMa 按原版本标签同步所有非草稿 Release 及附件。NiuMaStore 依据 `apps/catalog.json` 的已上架条目，为每个应用版本创建 `app-应用UUID-构建号` 的 Gitee Release，上传原 .phk；投稿目录不会被作为上架发行包发布。
+
+Git 仓库中的目录、清单、审核凭据和签名字节完整保留；同步不会改写清单内的 GitHub 下载 URL，不导出本机签名私钥。客户端/市场的镜像选择、地址映射由访问逻辑负责人实现，不能仅靠同步宣称客户端已支持 Gitee。
+
+上传前校验摘要和大小，遵循当前普通仓库单附件100MB上限。上传后匿名下载并比对SHA-256；已存在同名不同内容附件时停止，不覆盖。任务仅在所有目标附件验证通过后显示 PASS。失败可在修正原因后重新运行；POST失败可能已创建对象，重跑会先检查现有Release/附件。
+
+Gitee可通过标准公开API读取Release及其附件：`/api/v5/repos/leoyaobo/ni-ma-store/releases/tags/标签`，再按发行ID查询 `releases/ID/attach_files`，使用附件中的 `browser_download_url`。同步任务日志逐个输出已校验的附件名、摘要与公开下载地址；token不输出。
+
+手动补同步：GitHub仓库 → Actions → Sync to Gitee → Run workflow → main。令牌过期、超出附件/仓库配额、网络失败等会使运行变红，需要维护处理；不会让agent自动改产品代码。
