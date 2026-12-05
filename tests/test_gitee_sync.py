@@ -136,6 +136,18 @@ class SyncPlanningTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "outside sync"):
                 SYNC.validate_snapshot(root, manifest)
 
+    def test_store_keeps_runtime_binaries_out_of_git_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / "runtime.dmg").write_bytes(b"runtime")
+            (root / "app.phk").write_bytes(b"package")
+            (root / "source.swift").write_bytes(b"source")
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            files, excluded = SYNC.snapshot_plan(root)
+            self.assertEqual(set(files), {"source.swift"})
+            self.assertEqual({item["path"] for item in excluded}, {"runtime.dmg", "app.phk"})
+
 
 if __name__ == "__main__":
     unittest.main()

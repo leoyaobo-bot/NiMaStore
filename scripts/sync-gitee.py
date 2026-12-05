@@ -195,7 +195,7 @@ def snapshot_plan(root):
         if name == ".gitee-mirror.json" or path.is_symlink():
             raise ValueError("Unsupported source symlink or reserved mirror filename")
         size, sha = path.stat().st_size, digest(path)
-        if size > GIT_FILE_LIMIT:
+        if size > GIT_FILE_LIMIT or path.suffix.lower() in {".phk", ".dmg"}:
             excluded.append({"path": name, "size": size, "sha256": sha})
         else:
             files[name] = sha
@@ -236,7 +236,7 @@ def push_store_snapshot(root, target, directory, source_commit):
         shutil.copy2(root / name, destination)
     manifest = {"schema": 1, "source_repository": "https://github.com/leoyaobo-bot/NiMaStore",
                 "source_commit": source_commit, "files": files, "external_files": excluded,
-                "note": "Git files above 50 MB remain in canonical GitHub history. Published .phk packages are mirrored unchanged as Gitee Release attachments."}
+                "note": "Runtime binaries and Git files above 50 MB remain in canonical GitHub history. Published .phk packages are mirrored unchanged as Gitee Release attachments."}
     (mirror / ".gitee-mirror.json").write_text(json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n")
     subprocess.run(["git", "-C", str(mirror), "add", "--force", "--all"], check=True)
     changed = subprocess.run(["git", "-C", str(mirror), "diff", "--cached", "--quiet"]).returncode
