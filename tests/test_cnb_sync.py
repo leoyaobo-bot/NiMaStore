@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import io
 import json
 import os
@@ -45,6 +46,20 @@ class CNBSyncTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'refusing overwrite'):
                 SYNC.publish('MR.Y/NiMa', release, 'commit', Path(temp))
         self.assertEqual(calls, ['GET'])
+
+    def test_null_assets_from_new_release_are_treated_as_empty(self):
+        remote = {'id':'1','name':'Example','body':'Mirror','prerelease':False,'assets':None}
+        payload = b'signed bytes'
+        def upload(base, release_id, file):
+            remote['assets'] = [{'name':'example.phk','size':12}]
+        def download(url, destination):
+            Path(destination).write_bytes(payload)
+        with tempfile.TemporaryDirectory() as temp:
+            package = Path(temp)/'example.phk'; package.write_bytes(payload)
+            release = {'tag':'v1','name':'Example','body':'Mirror','prerelease':False,
+                       'assets':[{'name':'example.phk','path':str(package),'sha256':hashlib.sha256(payload).hexdigest()}]}
+            with patch.object(SYNC,'api',return_value=remote), patch.object(SYNC,'upload',upload), patch.object(SYNC.PLAN,'download',download):
+                SYNC.publish('MR.Y/NiMa', release, 'commit', Path(temp))
 
     def test_empty_metadata_patch_response_is_followed_by_readback(self):
         events = []

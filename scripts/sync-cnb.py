@@ -112,14 +112,14 @@ def publish(target, release, commit, directory):
         api(base + '/' + str(existing['id']), 'PATCH', fields)
         existing = api(lookup)
     for asset in release['assets']:
-        matches = [a for a in existing.get('assets', []) if a['name'] == asset['name']]
+        matches = [a for a in (existing.get('assets') or []) if a['name'] == asset['name']]
         if len(matches) > 1:
             raise RuntimeError('Duplicate CNB attachment: ' + asset['name'])
         if not matches:
             print('Uploading ' + asset['name'] + f" ({Path(asset['path']).stat().st_size} bytes)", flush=True)
             upload(base, existing['id'], asset['path'])
             existing = api(lookup)
-            matches = [a for a in existing.get('assets', []) if a['name'] == asset['name']]
+            matches = [a for a in (existing.get('assets') or []) if a['name'] == asset['name']]
             if len(matches) != 1:
                 raise RuntimeError('Confirmed CNB attachment missing')
         public = 'https://cnb.cool/' + target + '/-/releases/download/' + tag + '/' + urllib.parse.quote(asset['name'], safe='')
