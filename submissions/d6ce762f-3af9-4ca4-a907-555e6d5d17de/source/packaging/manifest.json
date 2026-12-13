@@ -1,0 +1,17 @@
+{
+  "id": "d6ce762f-3af9-4ca4-a907-555e6d5d17de",
+  "name": {
+    "zh-Hans": "火车票抢票",
+    "en": "Rail Ticket Planner"
+  },
+  "summary": {
+    "zh-Hans": "抢票快人一步，告别手速比拼。支持多车次并行抢票、开售自动抢票、无票自动候补。采用原生 HTTP 请求，省去页面加载和手动操作时间。支持多席别、多人同行、智能选座及卧铺选铺。提前设置，开售即抢，抢票成功后前往铁路 12306 App 付款。",
+    "en": "Book multiple trains in parallel at release time, choose seats or berths and join waitlists. Pay in the 12306 app."
+  },
+  "authorName": "leoyaobo-bot",
+  "build": 78,
+  "type": "native.window",
+  "permissions": [
+    "native.application"
+  ]
+}
