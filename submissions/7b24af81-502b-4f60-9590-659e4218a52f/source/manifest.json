@@ -5,7 +5,7 @@
   "permissions": [
     "native.application"
   ],
-  "build": 1,
+  "build": 2,
   "name": {
     "en": "PDF Conversion Tool",
     "zh-Hans": "PDF转换工具"

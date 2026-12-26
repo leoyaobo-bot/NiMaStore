@@ -16,11 +16,11 @@
 
 ## 版本和权限
 
-- 作者为 leoyaobo-bot，构建号为 80。
+- 作者为 leoyaobo-bot，构建号为 81。
 - 应用 UUID 为 `d6ce762f-3af9-4ca4-a907-555e6d5d17de`。
 - 作者公钥指纹为 `0e4c6fe07ebb81fb8898a59b416aaaa237498be56a777e9de9b6c653ce2fe87e`。
 - 适用于 Apple 芯片 Mac、macOS 15 及以上、快乐马构建 27 及以上。使用托管原生窗口 `native.window`，申请 `native.application` 权限。
-- [签名安装包](d6ce762f-3af9-4ca4-a907-555e6d5d17de-80.phk) 的 SHA-256 为 `3eb0a0f86f9f03bd780b239869043565a2268c6dcb910047e08e3fb9cc65a851`。
+- [签名安装包](d6ce762f-3af9-4ca4-a907-555e6d5d17de-81.phk) 的 SHA-256 为 `e4d20e26bbaedf71143bf55346b67a7ac8a277f9aef368573201e1fc814af87a`。
 
 ## 构建与测试
 
@@ -31,7 +31,7 @@ bash tests/native-regression.sh
 bash build.sh
 ```
 
-构建脚本调用仓库的 `sdk/phk.py`，使用构建者自己的作者密钥签名，生成 `dist/火车票抢票-80.phk`。自行构建的签名身份可能不同。
+构建脚本调用仓库的 `sdk/phk.py`，使用构建者自己的作者密钥签名，生成 `dist/火车票抢票-81.phk`。自行构建的签名身份可能不同。
 
 ## 试用步骤
 

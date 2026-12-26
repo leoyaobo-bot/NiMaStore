@@ -9,7 +9,7 @@
     "en": "Save videos from a web link, or body images when no video is found. Covers are ignored."
   },
   "authorName": "leoyaobo-bot",
-  "build": 25,
+  "build": 26,
   "type": "native.window",
   "permissions": [
     "native.application"
