@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Verify the signed PHK and restore it using the host's single executable convention."""
 from pathlib import Path
-import base64, hashlib, json, plistlib, re, shutil, subprocess, sys, tempfile, zipfile, struct
+import os, base64, hashlib, json, plistlib, re, shutil, subprocess, sys, tempfile, zipfile, struct
 ROOT=Path(__file__).resolve().parents[1]
 manifest=json.loads((ROOT/'manifest.json').read_text())
-package=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT.parent/(manifest['id']+'-'+str(manifest['build'])+'.phk')
+package=Path(sys.argv[1]) if len(sys.argv)>1 else Path(os.environ.get('MEDIA_BUILD_DIR') or ROOT/'build')/(manifest['id']+'-'+str(manifest['build'])+'.phk')
 def mounts():
     data=plistlib.loads(subprocess.check_output(['/usr/bin/hdiutil','info','-plist']))
     return {e['mount-point'] for i in data.get('images',[]) for e in i.get('system-entities',[]) if e.get('mount-point') and 'MediaDownloader-' in e['mount-point']}

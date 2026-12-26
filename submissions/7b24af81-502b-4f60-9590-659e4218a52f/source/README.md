@@ -9,6 +9,6 @@
 PDF_TEST_APP="$PWD/build/PDFConversion.app" ./scripts/test.sh
 ```
 
-运行 `./scripts/build.sh` 生成 `build/PDFConversion.phk`。本工程内含通用打包器 scripts/phk.py，可在快乐马源码目录之外独立构建。通过构建 22 的「设置 → 应用管理 → 从文件安装…」安装。新版使用 manifest.json 中的独立 ID、作者 leoyaobo-bot 及本机作者密钥（默认 ~/.happyhorse/author.pem，或用 PHK_AUTHOR_KEY 指定）。更新请递增 manifest.json 中的 build 并沿用同一密钥。原官方 .hhplugin 与第三方包可分别卸载。
+运行 `./scripts/build.sh` 生成 `build/PDFConversion.phk`。打包默认使用仓库根目录的 `sdk/phk.py`。单独复制源码时，请把 `SKILL_DIR` 设为包含该文件的 SDK 目录绝对路径。通过构建 22 的「设置 → 应用管理 → 从文件安装…」安装。新版使用 manifest.json 中的独立 ID、作者 leoyaobo-bot 及本机作者密钥（默认 ~/.happyhorse/author.pem，或用 PHK_AUTHOR_KEY 指定）。更新请递增 manifest.json 中的 build 并沿用同一密钥。原官方 .hhplugin 与第三方包可分别卸载。
 
-`Sources/` 放界面、转换代码和中英文资源，`Tests/` 放功能测试，`DESIGN.md` 记录交互规范。个人本地对照样稿移至工作区 `work/local-project-data/pdf-conversion/work/local-fixtures/pdf/`，不随投稿材料提供。测试脚本可追加多组「文件路径 预期页数」，在禁止联网的环境中执行转换并检查结果。
+`Sources/` 放界面、转换代码和中英文资源，`Tests/` 放功能测试。测试脚本可追加多组「文件路径 预期页数」，在禁止联网的环境中执行转换并检查结果。

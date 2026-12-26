@@ -32,6 +32,6 @@ if [[ "${1:-}" == "--app" ]]; then
 fi
 args=(pack "$PWD" "$stage/PDFConversion.phk" --app "$app")
 if [[ -n "${PHK_AUTHOR_KEY:-}" ]]; then args+=(--key "$PHK_AUTHOR_KEY"); fi
-python3 scripts/phk.py "${args[@]}"
+python3 "${SKILL_DIR:-../../../sdk}/phk.py" "${args[@]}"
 mv "$stage/PDFConversion.phk" "$build/PDFConversion.phk"
 printf '%s\n' "$build/PDFConversion.phk"

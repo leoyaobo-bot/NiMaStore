@@ -14,7 +14,7 @@
 
 ## 构建与核验
 
-在 Apple 芯片 Mac 的 `source/` 目录运行 `./scripts/build.sh` 生成签名安装包。自行重建时使用开发者自己的签名身份。运行 `python3 scripts/verify_package.py` 可验证签名、包内文件、引擎及窗口。引擎版本与重建步骤见 [源码说明](source/README.md) 和 [第三方组件说明](source/THIRD_PARTY.md)。
+在 Apple 芯片 Mac 上进入 `source/`，运行 `./scripts/build.sh`，签名安装包会生成在 `build/` 中。自行重建时使用开发者自己的签名身份。运行 `python3 scripts/verify_package.py` 可验证签名、包内文件、引擎及窗口。引擎版本与重建步骤见 [源码说明](source/README.md) 和 [第三方组件说明](source/THIRD_PARTY.md)。
 
 ## 试用步骤
 
