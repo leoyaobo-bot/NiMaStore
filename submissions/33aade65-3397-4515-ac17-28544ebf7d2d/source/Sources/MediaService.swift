@@ -157,6 +157,12 @@ final class MediaService: @unchecked Sendable {
     private func analyzeURL(_ source: URL) async throws -> MediaAnalysis {
         let op = begin(); defer { finish(op) }
         return try await withTaskCancellationHandler(operation: {
+            if Self.kuaishouShare(source) {
+                var page = source
+                let file = try await fetch(source, headers: ["User-Agent": Self.mobileUserAgent], limit: 4 * 1024 * 1024, op: op, responseURL: { page = $0 })
+                defer { try? FileManager.default.removeItem(at: file) }
+                return try Self.parseKuaishou(String(contentsOf: file, encoding: .utf8), source: page)
+            }
             do {
                 let base = try await analyzeEngine(source, op: op)
                 // Generic extractors frequently find video but omit the page's body images.
@@ -277,7 +283,7 @@ final class MediaService: @unchecked Sendable {
         if site("youtube.com") && (path == "/watch" || path.hasPrefix("/shorts/") || path.hasPrefix("/live/")) { return true }
         if (site("douyin.com") || site("iesdouyin.com")) && (path.hasPrefix("/video/") || path.hasPrefix("/share/video/")) { return true }
         if site("tiktok.com") && path.contains("/video/") { return true }
-        if site("kuaishou.com") && path.hasPrefix("/short-video/") { return true }
+        if kuaishouShare(source) || (site("kuaishou.com") && path.hasPrefix("/short-video/")) { return true }
         if site("v.qq.com") && (path.hasPrefix("/x/cover/") || path.hasPrefix("/x/page/")) { return true }
         if site("iqiyi.com") && (path.hasPrefix("/v_") || path.hasPrefix("/w_")) { return true }
         if site("iq.com") && (path.hasPrefix("/play/") || path.hasPrefix("/short/")) { return true }
@@ -301,6 +307,56 @@ final class MediaService: @unchecked Sendable {
         let error = error as NSError
         return error.domain == NSURLErrorDomain && error.code == URLError.secureConnectionFailed.rawValue
     }
+    private static func kuaishouShare(_ url: URL) -> Bool {
+        let host = url.host?.lowercased()
+        return (host == "v.kuaishou.com" && url.path.count > 1) ||
+            (host == "v.m.chenzhongtech.com" && url.path.hasPrefix("/fw/photo/"))
+    }
+
+    static func parseKuaishou(_ html: String, source: URL) throws -> MediaAnalysis {
+        typealias Object = [String: Any]
+        let unavailable = MediaError.message("未找到可下载的快手公开视频。")
+        guard kuaishouShare(source), source.path.hasPrefix("/fw/photo/"),
+              let marker = html.range(of: #"window\.INIT_STATE\s*=\s*"#, options: .regularExpression),
+              let end = html[marker.upperBound...].range(of: "</script>") else { throw unavailable }
+        let json = html[marker.upperBound..<end.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ";")))
+        let id = source.lastPathComponent
+        guard let state = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? Object,
+              let photo = state.values.compactMap({ ($0 as? Object)?["photo"] as? Object }).first(where: {
+                  let info = $0["share_info"] as? String ?? ""
+                  return info.split(separator: "&").contains("photoId=\(id)")
+              }), photo["photoType"] as? String == "VIDEO" else { throw unavailable }
+
+        func address(_ entry: Object) -> URL? {
+            guard let raw = entry["url"] as? String, let url = URL(string: raw),
+                  isHTTP(url), url.scheme == "https", let host = url.host?.lowercased(),
+                  [".kwimgs.com", ".yximgs.com", ".ndcimgs.com", ".kwaicdn.com", ".kuaishou.com"].contains(where: { host.hasSuffix($0) }) else { return nil }
+            return url
+        }
+        let main = (photo["mainMvUrls"] as? [Object] ?? []).compactMap(address).filter { $0.pathExtension.lowercased() == "mp4" }
+        let sets = (photo["manifest"] as? Object)?["adaptationSet"] as? [Object] ?? []
+        let best = sets.flatMap { $0["representation"] as? [Object] ?? [] }.filter {
+            $0["hidden"] as? Bool != true && $0["mute"] as? Bool != true && address($0)?.pathExtension.lowercased() == "mp4"
+        }.max {
+            ($0["height"] as? Int ?? 0, $0["avgBitrate"] as? Int ?? 0) <
+            ($1["height"] as? Int ?? 0, $1["avgBitrate"] as? Int ?? 0)
+        }
+        let stream = best.flatMap(address)
+        guard let video = main.first(where: { $0.lastPathComponent == stream?.lastPathComponent }) ?? stream ?? main.first else { throw unavailable }
+        let caption = (photo["caption"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let author = photo["userName"] as? String ?? "快手"
+        let title = ["", "...", "…"].contains(caption) ? "\(author) - \(id)" : caption
+        let cover = (photo["coverUrls"] as? [Object] ?? []).compactMap(address).first
+        let size = (best?["fileSize"] as? NSNumber)?.int64Value
+        let width = best?["width"] as? Int ?? photo["width"] as? Int ?? 0
+        let height = best?["height"] as? Int ?? photo["height"] as? Int ?? 0
+        let label = (width > 0 && height > 0 ? "\(width) × \(height) · " : "") + "MP4"
+        let resource = MediaResource(id: "kuaishou-" + id, kind: .video, title: title, previewURL: cover, downloadURL: video, originalURL: source,
+            formats: [MediaFormat(id: "kuaishou-public", label: label, approximateBytes: size, sourceURL: video)],
+            headers: ["User-Agent": mobileUserAgent, "Referer": "https://v.m.chenzhongtech.com/"], engineURL: video, approximateBytes: size)
+        return MediaAnalysis(sourceURL: source, title: title, resources: [resource], warnings: [])
+    }
+
     private static let mobileUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1"
     private static func pageHeaders(_ source: URL) -> [String: String] {
         let host = source.host?.lowercased() ?? ""

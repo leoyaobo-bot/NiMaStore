@@ -201,7 +201,7 @@ struct DownloaderView: View {
             }.frame(height: 29)
             HStack(spacing: 13) {
                 Image(systemName: "arrow.down.left").font(.system(size: 23, weight: .medium)).foregroundStyle(.blue)
-                TextField("粘贴抖音、小红书、哔哩哔哩或腾讯视频的链接", text: $model.input)
+                TextField("粘贴抖音、快手、小红书、B站、腾讯视频等平台的链接或分享文案", text: $model.input)
                     .textFieldStyle(.plain).font(.system(size: 17)).focused($inputFocused)
                     .onSubmit { model.inputChanged(immediately: true) }
                     .onChange(of: model.input) { _, _ in model.inputChanged() }
