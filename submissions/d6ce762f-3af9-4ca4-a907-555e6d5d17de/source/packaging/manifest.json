@@ -9,7 +9,7 @@
     "en": "Book multiple trains in parallel at release time, choose seats or berths and join waitlists. Pay in the 12306 app."
   },
   "authorName": "leoyaobo-bot",
-  "build": 80,
+  "build": 81,
   "type": "native.window",
   "permissions": [
     "native.application"

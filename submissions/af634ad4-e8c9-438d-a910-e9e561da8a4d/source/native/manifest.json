@@ -9,7 +9,7 @@
     "en": "Keep your Mac and display awake while idle. Turning off restores normal sleep."
   },
   "authorName": "leoyaobo-bot",
-  "build": 2,
+  "build": 3,
   "type": "native.toggle",
   "permissions": [
     "power.assertions"

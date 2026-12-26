@@ -1,14 +1,14 @@
 # 资源下载器
 
-**build 25** 新增快手公开视频下载。粘贴快手短链接或整段分享文案即可解析，输入框同步提示支持的用法。
+**build 26** 新增应用图标。支持快手公开视频下载。粘贴快手短链接或整段分享文案即可解析，输入框同步提示支持的用法。
 
 - UUID：33aade65-3397-4515-ac17-28544ebf7d2d
 - 作者：leoyaobo-bot
-- build：25
+- build：26
 - 平台：macos，Apple芯片，macOS15+。
 - 运行类型：native.window；权限：native.application。
-- PHK：33aade65-3397-4515-ac17-28544ebf7d2d-25.phk（69.0 MiB）。全部引擎保留。
-- SHA-256：`6029393eba3eb4ede503d52fed877e08200ba65c0a3aacb8746558b32c4039a9`。
+- PHK：33aade65-3397-4515-ac17-28544ebf7d2d-26.phk（69.2 MiB）。全部引擎保留。
+- SHA-256：`dcc4a30af98fbf80d9f6d48a077db0a4a644d9a61b33c03c5aadc797a2242851`。
 - 公开作者指纹：`0e4c6fe07ebb81fb8898a59b416aaaa237498be56a777e9de9b6c653ce2fe87e`。
 - 本地安装需要兼容快乐马构建22+；市场安装要求构建24+。
 

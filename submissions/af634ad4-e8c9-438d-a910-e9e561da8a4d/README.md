@@ -2,9 +2,9 @@
 
 - 应用UUID：`af634ad4-e8c9-438d-a910-e9e561da8a4d`
 - 作者：`leoyaobo-bot`
-- build：`2`
-- 当前安装包：`af634ad4-e8c9-438d-a910-e9e561da8a4d-2.phk`
-- 包SHA-256：`253254cd577ef8721faea77778f7042b814a4a3e227eb8d91e87fbc4b04ad1c3`
+- build：`3`
+- 当前安装包：`af634ad4-e8c9-438d-a910-e9e561da8a4d-3.phk`
+- 包SHA-256：`89292853446e45d7b3ecd2d48ce061a7ee8892e0f5b7d0eb6caea726d2a470c9`
 - 公开作者指纹：`0e4c6fe07ebb81fb8898a59b416aaaa237498be56a777e9de9b6c653ce2fe87e`
 - 环境：Apple芯片、macOS15+、快乐马构建21或更新兼容版本。
 
