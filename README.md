@@ -17,3 +17,18 @@
 作者投稿、更新或下架时，请用自己的 GitHub 账号从 Fork 提交 Pull Request，附作者公钥指纹。网页应用、原生菜单开关和原生窗口均可投稿。普通原生工具从构建 24 起可通过市场安装。[托管窗口应用](skill/niuma-app/references/native-window.md)需要 NiMa 构建 27 或更高版本。维护者核对提交人与签名归属、审阅源码和权限，并在 macOS 上试装原生工具。通过审核后，在仓库根目录运行 `python3 sdk/review.py <已审核的包.phk> apps --key <市场私钥路径>`，将原包和签名清单一起提交。新增文件只有写入签名清单后才会出现在客户端。私钥保存在仓库之外。
 
 [第三方作者指南](docs/quick-start.md) · [English author guide](docs/quick-start.en.md) · [AI 接入技能](skill/)
+
+## 维护者一键上架
+
+先审核、试装并合并投稿 PR。在配置好 GitHub 推送权限、Git 提交身份、Python 3.9+、OpenSSL 3、curl 和已有市场密钥 `~/.happyhorse/niumastore/catalog.pem` 的 Mac 上运行。
+
+```bash
+./scripts/publish.sh
+```
+
+脚本读取远端 `main`，按 UUID 选择已合并且高于市场版本的最新投稿，列出新增应用、版本变化、文件名及作者指纹。请对照审核记录核实整批内容，尤其是首次上架的作者。仅输入大写 `Y` 后才会签名并推送整批，直接回车取消。没有待发布版本时不提交。
+
+签名、图标提取和提交在临时副本中完成，只推送 `apps/` 的变更。本地工作分支不会自动切换或合并。远端在确认期间变化时，重新运行并核对列表。推送后自动比对 GitHub 的清单、新包及图标摘要。CNB 由 GitHub Actions 异步同步，脚本不等待镜像。同步状态可在 [Actions](https://github.com/leoyaobo-bot/NiMaStore/actions/workflows/sync-cnb.yml) 查看。
+
+- `./scripts/publish.sh --dry-run` 仅预览待上架版本并验包。
+- `./scripts/publish.sh --verify` 仅复核GitHub 市场的当前清单及全部在架安装包和图标。
