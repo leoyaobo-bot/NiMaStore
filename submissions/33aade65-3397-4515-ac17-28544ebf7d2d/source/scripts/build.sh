@@ -18,5 +18,5 @@ codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 if [[ "${1:-}" == "--app" ]]; then printf '%s\n' "$app"; exit 0; fi
 name="$(python3 -c 'import json; m=json.load(open("manifest.json")); print(m["id"]+"-"+str(m["build"])+".phk")')"
-output="${MEDIA_PACKAGE_OUTPUT:-$PWD/../$name}"
-python3 scripts/phk.py pack "$PWD" "$output" --app "$app"
+output="${MEDIA_PACKAGE_OUTPUT:-$build/$name}"
+python3 "${SKILL_DIR:-../../../sdk}/phk.py" pack "$PWD" "$output" --app "$app"

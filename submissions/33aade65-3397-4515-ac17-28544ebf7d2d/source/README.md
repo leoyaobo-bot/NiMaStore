@@ -10,12 +10,12 @@ macOS 原生浮动面板：粘贴一条 HTTP/HTTPS 链接或分享文案后自�
 
 ```sh
 ./scripts/build.sh --app         # build/ResourceDownloader.app
-./scripts/build.sh               # 父目录唯一当前 UUID-build.phk
+./scripts/build.sh               # build/UUID-build.phk
 ./scripts/test.sh                # 真实引擎、本地HTTP、混合资源及布局测试
 python3 scripts/verify_package.py # 验证签名、恢复.app并实际自检随包引擎
 ```
 
-从本 source/ 目录执行。默认沿用作者设备的 ~/.happyhorse/author.pem 签名，不复制私钥进工程。可使用 MEDIA_BUILD_DIR、MEDIA_PACKAGE_OUTPUT 指定临时验证输出。
+从本 source/ 目录执行。打包默认使用仓库根目录的 `sdk/phk.py`。单独复制源码时，请把 `SKILL_DIR` 设为包含该文件的 SDK 目录绝对路径。默认沿用作者设备的 ~/.happyhorse/author.pem 签名，不复制私钥进工程。可使用 MEDIA_BUILD_DIR、MEDIA_PACKAGE_OUTPUT 指定临时验证输出。自定义包路径时运行 `python3 scripts/verify_package.py 包路径`。测试默认只读挂载随附镜像，也可用 `MEDIA_ENGINE_DIR` 指定引擎目录。
 
 Resources/MediaEngines.dmg 已包含可执行引擎。若要从官方来源重建资源镜像，还需要 curl、gpg、make，运行：
 

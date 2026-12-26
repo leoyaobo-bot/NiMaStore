@@ -1,7 +1,5 @@
 # PDF转换工具 · 投稿材料
 
-状态：提交草稿 PR 待审核，尚未上架。已核实当前规则接收原生应用；实机验收待审核者复核。
-
 - 应用UUID：`7b24af81-502b-4f60-9590-659e4218a52f`
 - 作者：`leoyaobo-bot`
 - build：`1`
@@ -20,8 +18,9 @@
 
 ```sh
 ./scripts/build.sh
-mv build/PDFConversion.phk ../7b24af81-502b-4f60-9590-659e4218a52f-1.phk
 ```
+
+重建包输出到 `build/PDFConversion.phk`。
 
 沿用原UUID、作者签名及build；私钥由作者在工程外保管，默认 `~/.happyhorse/author.pem`。实际功能有变更时递增build并同步文件名。不得把私钥放入本目录。
 

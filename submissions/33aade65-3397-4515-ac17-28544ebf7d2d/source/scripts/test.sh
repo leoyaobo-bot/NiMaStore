@@ -2,9 +2,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work="$(mktemp -d "${TMPDIR:-/tmp}/media-downloader-tests.XXXXXX")"
-trap 'rm -r "$work"' EXIT
+cleanup() {
+    if [[ -n "${mounted:-}" ]]; then hdiutil detach "$mounted" -quiet || return 1; fi
+    rm -r "$work"
+}
+trap cleanup EXIT
 export MEDIA_DIAGNOSTICS_DIR="$work/diagnostics"
-engine="${MEDIA_ENGINE_DIR:-$PWD/.cache/engines/volume}"
+engine="${MEDIA_ENGINE_DIR:-}"
+if [[ -z "$engine" ]]; then
+    engine="$work/engines"
+    mkdir "$engine"
+    hdiutil attach -readonly -nobrowse -quiet -mountpoint "$engine" Resources/MediaEngines.dmg
+    mounted="$engine"
+fi
 [[ -x "$engine/yt-dlp" && -x "$engine/ffmpeg" ]] || { echo "Prepare engines first." >&2; exit 1; }
 xcrun swiftc -swift-version 5 -parse-as-library Sources/MediaModels.swift Sources/MediaSupport.swift Sources/MediaService.swift Sources/TencentVideo.swift Tests/MediaServiceTests.swift Tests/DownloadTransferTests.swift Tests/AnalysisRetryTests.swift Tests/TencentVideoTests.swift -o "$work/service-tests"
 "$work/service-tests" "$engine"

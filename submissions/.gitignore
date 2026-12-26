@@ -1,0 +1,8 @@
+/*/source/build/
+/*/source/dist/
+/*/source/.cache/
+/*/source/work/
+/*/source/Filee/
+__pycache__/
+*.pyc
+.DS_Store

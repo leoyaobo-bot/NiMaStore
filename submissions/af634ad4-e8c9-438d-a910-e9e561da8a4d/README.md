@@ -1,7 +1,5 @@
 # 禁止休眠 · 投稿材料
 
-状态：提交草稿 PR 待审核，尚未上架。已核实当前规则接收原生应用；实机验收待审核者复核。
-
 - 应用UUID：`af634ad4-e8c9-438d-a910-e9e561da8a4d`
 - 作者：`leoyaobo-bot`
 - build：`2`
@@ -19,8 +17,10 @@
 进入 `source/` 执行（需要Python3、OpenSSL3、Swift命令行工具）：
 
 ```sh
-python3 scripts/phk.py pack native ../af634ad4-e8c9-438d-a910-e9e561da8a4d-2.phk
+./scripts/build.sh
 ```
+
+重建包输出到 `build/KeepAwake.phk`。
 
 沿用原UUID、作者签名及build；私钥由作者在工程外保管，默认 `~/.happyhorse/author.pem`。实际功能有变更时递增build并同步文件名。不得把私钥放入本目录。
 
