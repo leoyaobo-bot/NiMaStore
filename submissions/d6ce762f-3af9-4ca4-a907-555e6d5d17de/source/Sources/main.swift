@@ -3,6 +3,8 @@ import SwiftUI
 struct TicketView: View {
     @ObservedObject var m:TicketModel
     @State private var loginAttempt=0
+    @State private var hoveredPassenger:String?
+    @Environment(\.controlActiveState) private var activeState
     @State private var groups:Set<String>=["高铁 / 动车 / 城际"]
     @State private var available=true
     @State private var ascending=true
@@ -242,10 +244,19 @@ struct TicketView: View {
                         LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:5),count:4),spacing:5){
                             ForEach(m.people,id:\.self){ n in
                                 VStack(spacing:2) {
-                                    pill(n,m.names.contains(n)){
+                                    pill(hoveredPassenger == n ? n : PassengerName.masked(n),m.names.contains(n)){
                                         if m.names.contains(n){m.names.removeAll{$0==n};m.choices[n]=nil}
                                         else{m.names.append(n)}
                                     }
+                                    .contentShape(Rectangle())
+                                    .onHover { inside in
+                                        if inside && !m.showing && !m.login && m.logged {
+                                            hoveredPassenger=n
+                                        } else if hoveredPassenger==n {
+                                            hoveredPassenger=nil
+                                        }
+                                    }
+                                    .help(Text(verbatim:n))
                                     if [.infant,.child,.unknownChild].contains(m.fare(n)) {
                                         Text("儿童").font(.caption).foregroundStyle(Color.accentRail)
                                     }
@@ -254,11 +265,11 @@ struct TicketView: View {
                         }
                         ForEach(m.names,id:\.self){ n in
                             if m.fare(n) == .infant || m.fare(n) == .unknownChild {
-                                Picker(n,selection:Binding(get:{m.choices[n] ?? .unset},set:{m.choices[n]=$0})) {
+                                Picker(PassengerName.masked(n),selection:Binding(get:{m.choices[n] ?? .unset},set:{m.choices[n]=$0})) {
                                     ForEach([PassengerFare.Choice.unset,.seat,.free]+(m.fare(n) == .unknownChild ? [.child]:[]),id:\.self) { option in
                                         Text(option.rawValue).tag(option)
                                     }
-                                }
+                                }.help(Text(verbatim:n))
                             }
                         }
                         if m.names.contains(where:{m.choices[$0] == .free && [.infant,.unknownChild].contains(m.fare($0))}) {
@@ -368,6 +379,11 @@ struct TicketView: View {
         VStack(spacing:0) {search;Divider();HStack(spacing:0){trains;Divider();settings}}
             .environment(\.timeZone,TicketModel.zone).environment(\.locale,Locale(identifier:"zh_CN"))
             .task{await m.clock()}
+            .onChange(of:m.showing || m.login || !m.logged) { _,_ in hoveredPassenger=nil }
+            .onChange(of:m.people) { _,_ in hoveredPassenger=nil }
+            .onChange(of:activeState) { _,state in
+                if state == .inactive { hoveredPassenger=nil }
+            }
             .disabled(m.showing)
             .overlay { if m.showing { Color(red:0.09,green:0.14,blue:0.20).opacity(0.22);progress } }
             .font(.system(size:14)).foregroundStyle(Color.ink).tint(Color.accentRail).toggleStyle(RailToggleStyle())

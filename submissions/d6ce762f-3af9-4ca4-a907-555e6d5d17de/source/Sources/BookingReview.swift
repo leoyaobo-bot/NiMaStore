@@ -97,14 +97,17 @@ extension Train {
         guard reply["status"] as? Bool == true, let data=reply["data"] as? [String:Any] else { return .invalid }
         let train=p["train"]!
         let result=try await http.evaluate(script("rail-match")+"""
-        
+
         const matches=(data.orderDBList||[]).filter(o=>(!id || o.sequence_no===id) && matchReceiptOrder(data,o.sequence_no,plan));
         if(matches.length!==1)return {ok:false, conflict:matches.length>1 ||
           (!!id && (data.orderDBList||[]).some(o=>o.sequence_no===id))};
-        const seats=matches[0].tickets.filter(t=>t.seat_name||t.seat_no).map(t=>t.passengerDTO.passenger_name+' '+(t.seat_name||t.seat_no));
-        return {ok:true,seats:seats.join('、')};
+        const seats=matches[0].tickets.filter(t=>t.seat_name||t.seat_no).map(t=>({name:t.passengerDTO.passenger_name,seat:String(t.seat_name||t.seat_no)}));
+        return {ok:true,seats};
         """,args:["plan":try params(p),"data":data,"id":references[train] ?? ""])
-        allocations[train]=result["seats"] as? String
+        allocations[train]=(result["seats"] as? [[String:String]])?.compactMap { row -> String? in
+            guard let name=row["name"], let seat=row["seat"] else { return nil }
+            return PassengerName.masked(name)+" "+seat
+        }.joined(separator:"、")
         if result["ok"] as? Bool == true { return .matched }
         return result["conflict"] as? Bool == true ? .mismatch : .missing
     }

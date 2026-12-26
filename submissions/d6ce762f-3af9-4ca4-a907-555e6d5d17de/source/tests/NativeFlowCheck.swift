@@ -89,7 +89,7 @@ private final class Fixture:URLProtocol {
                 if Self.lookups<=2 { data=["orderDBList":[]];break }
             }
             let trip=["station_train_code":"G1","from_station_name":"北京南","to_station_name":"上海虹桥"]
-            let rows:[[String:Any]]=names.map{["ticket_type_code":Self.family && $0==names[1] ? "2":"1","sequence_no":"ID1","seat_type_name":"二等座","ticket_status_name":"待支付","start_train_date_page":"2099-12-13","passengerDTO":["passenger_name":$0],"stationTrainDTO":trip]}
+            let rows:[[String:Any]]=names.map{["ticket_type_code":Self.family && $0==names[1] ? "2":"1","sequence_no":"ID1","seat_type_name":"二等座","ticket_status_name":"待支付","start_train_date_page":"2099-12-13","seat_name":"01车02D","passengerDTO":["passenger_name":$0],"stationTrainDTO":trip]}
             data=["orderDBList":[["sequence_no":"ID1","tickets":rows]]]
         case "chechFace":data=["login_flag":true,"face_flag":true]
         case "passengerInitApi":
@@ -205,6 +205,10 @@ private final class Fixture:URLProtocol {
         }
         print("单人订单第三次查单才可见，确认成功且只提交一次")
         let lookupLog=try String(contentsOf:file,encoding:.utf8)
+        guard m.details["G1"]=="示*甲 01车02D", m.names==["示例甲"] else {
+            print("乘车人显示未脱敏或原名被改动",m.details["G1"] ?? "无座位")
+            exit(1)
+        }
         precondition(lookupLog.contains("orderLookup missing") && lookupLog.contains("orderLookup matched"))
         precondition(!lookupLog.contains("示例甲") && !lookupLog.contains("ID1"))
         Fixture.delayed=false

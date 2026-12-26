@@ -1,5 +1,15 @@
 import Foundation
 
+enum PassengerName {
+    static func masked(_ name:String) -> String {
+        let count=name.count
+        guard count>1 else { return name }
+        if count==2 { return String(name.prefix(1))+"*" }
+        let visible=count==3 ? 1:2
+        return String(name.prefix(visible))+String(repeating:"*",count:count-visible-1)+String(name.suffix(1))
+    }
+}
+
 struct PassengerFare {
     enum Kind { case infant, child, full, unknownChild, unsupported }
     enum Choice:String { case unset="请选择", seat="未满6岁·占座", free="未满6岁·不占座", child="6至13岁" }

@@ -1,6 +1,11 @@
 import SwiftUI
 @main enum LayoutCheck {
     @MainActor static func main() throws {
+        for (name,masked) in [("",""),("李","李"),("李明","李*"),("王小明","王*明"),
+                              ("欧阳小明","欧阳*明"),("阿布都拉明","阿布**明"),
+                              ("阿依古丽娜尔","阿依***尔"),("𠮷小明","𠮷*明")] {
+            precondition(PassengerName.masked(name)==masked)
+        }
         let frames=(0...3).map { TicketModel.retryLabel(at:Date(timeIntervalSince1970:Double($0)/2)) }
         precondition(frames==["正在重新发起.","正在重新发起..","正在重新发起...","正在重新发起."])
         let model=try TicketModel(file:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString),resources:URL(fileURLWithPath:"ui"))
