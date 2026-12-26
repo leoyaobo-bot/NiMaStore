@@ -5,6 +5,33 @@ import Darwin
     static func main() async throws {
         DownloadTransferTests.run()
         try await AnalysisRetryTests.run()
+        let share = try MediaService.extractURL(#"https\://v.kuaishou.com/Example @作者 发了一个快手作品"#)
+        precondition(MediaService.pageExpectsVideo(share))
+        precondition(!MediaService.pageExpectsVideo(URL(string: "https://v.kuaishou.com.example.org/Example")!))
+        let ksPage = URL(string: "https://v.m.chenzhongtech.com/fw/photo/example")!
+        let ksHTML = """
+        <script>window.INIT_STATE = {"entry":{"photo":{
+          "photoType":"VIDEO","share_info":"userId=demo&photoId=example","caption":"...","userName":"作者",
+          "coverUrls":[{"url":"https://p.yximgs.com/image.jpg"}],
+          "mainMvUrls":[{"url":"https://v.kwimgs.com/high.mp4?sig=test"}],
+          "manifest":{"adaptationSet":[{"representation":[
+            {"url":"https://a.ndcimgs.com/high.mp4","height":720,"width":980,"avgBitrate":934,"fileSize":12345},
+            {"url":"https://a.ndcimgs.com/low.mp4","height":720,"avgBitrate":584},
+            {"url":"https://a.ndcimgs.com/hidden.mp4","height":1080,"hidden":true}
+          ]}]}
+        }}};</script>
+        """
+        let ks = try MediaService.parseKuaishou(ksHTML, source: ksPage)
+        precondition(ks.resources.count == 1 && ks.title == "作者 - example")
+        let clip = ks.resources[0]
+        precondition(clip.kind == .video && clip.previewURL?.lastPathComponent == "image.jpg")
+        precondition(clip.downloadURL?.absoluteString == "https://v.kwimgs.com/high.mp4?sig=test")
+        precondition(clip.approximateBytes == 12345 && clip.engineURL == clip.downloadURL)
+        for invalid in ["<html></html>", ksHTML.replacingOccurrences(of: "photoId=example", with: "photoId=example2"),
+                        ksHTML.replacingOccurrences(of: "VIDEO", with: "IMAGE"),
+                        ksHTML.replacingOccurrences(of: ".com/", with: ".com.invalid/")] {
+            precondition((try? MediaService.parseKuaishou(invalid, source: ksPage)) == nil)
+        }
         let url = URL(string: "https://example.com/post/1")!
         for playable in ["https://www.iq.com/short/trailer-id", "https://www.iq.com/play/trailer-id", "https://www.iqiyi.com/w_demo.html"] {
             precondition(MediaService.pageExpectsVideo(URL(string: playable)!), "Known iQIYI video returned a cover as the result")
