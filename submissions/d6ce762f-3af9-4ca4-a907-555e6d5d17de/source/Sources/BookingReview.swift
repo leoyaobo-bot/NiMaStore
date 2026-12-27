@@ -111,6 +111,29 @@ extension Train {
         if result["ok"] as? Bool == true { return .matched }
         return result["conflict"] as? Bool == true ? .mismatch : .missing
     }
+    static func preflightDelay(_ result:[String:Any])->Int? {
+        guard let info=result["transient"] as? [String:Any],let code=info["code"] as? Int,
+              let hints=info["waits"] as? [String] else {return nil}
+        if ![429,502,503,504].contains(code) {
+            guard let message=info["message"] as? String,
+                  message.wholeMatch(of:/(?:系统繁?忙|服务器暂时不可用|(?:您的)?请求(?:过于|太)频繁)[，,。！! ]*请稍后(?:重试|再试)[！!。]*/) != nil else {return nil}
+        }
+        var delay=0
+        for hint in hints {
+            let value=hint.trimmingCharacters(in:.whitespaces)
+            if let seconds=Int(value),seconds>=0,seconds<=86400 {
+                delay=max(delay,seconds)
+            } else {
+                let format=DateFormatter()
+                format.locale=Locale(identifier:"en_US_POSIX")
+                format.timeZone=TimeZone(secondsFromGMT:0)
+                format.dateFormat="EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+                guard let date=format.date(from:value),date.timeIntervalSinceNow<=86400 else {return nil}
+                delay=max(delay,Int(ceil(date.timeIntervalSinceNow)))
+            }
+        }
+        return delay
+    }
     func send(_ p:Plan, batch:OrderBatch, reserve:() throws -> Void,
               progress:(String)->Void) async throws -> String {
         let train=p["train"]!, standby=p["kind"]=="standby"
@@ -129,9 +152,17 @@ extension Train {
             let result=try await http.evaluate(code,args:["key":key,"plan":plan,"phase":phase,"draftHTML":draftHTML,"mayPrepare":mayPrepare])
             if phase=="prepare" { try batch.checkBeforeSend() }
             batch.noteResponse(for:train,trace:result["trace"] as? [String] ?? [],detail:result["detail"] as? String)
+            if !standby,phase=="prepare",let delay=Self.preflightDelay(result) {
+                batch.noteRetryDelay(delay,for:train)
+                batch.noteResponse(for:train,trace:[],detail:result["reason"] as? String)
+                return "preflightBusy"
+            }
             if let reason=result["reason"] as? String { throw RailError(reason) }
             if let error=result["error"] as? String { throw RailError(error) }
             if let id=result["orderID"] as? String { references[train]=id }
+            if result["status"] as? String == "rateLimited",let delay=result["retrySeconds"] as? Int {
+                batch.noteRetryDelay(delay,for:train)
+            }
             return result["status"] as? String ?? "unknown"
         }
         try batch.checkBeforeSend()
@@ -172,6 +203,15 @@ extension Train {
                         batch.noteResponse(for:train,trace:[],detail:error)
                         return "accountBlocked"
                     }
+                    if error.contains(/未(?:完成|处理|支付)的?(?:车票)?订单|待支付订单|未付款订单/) {
+                        batch.noteResponse(for:train,trace:[],detail:error)
+                        return "existingUnpaid"
+                    }
+                    if let delay=Self.preflightDelay(response) {
+                        batch.noteRetryDelay(delay,for:train)
+                        batch.noteResponse(for:train,trace:[],detail:error)
+                        return "preflightBusy"
+                    }
                     throw RailError(error)
                 }
                 if response["soldOut"] as? Bool == true { return "soldOut" }
@@ -185,7 +225,7 @@ extension Train {
         }
         try batch.checkBeforeSend()
         let ready=try await phase("prepare")
-        if ready=="accountBlocked" { return ready }
+        if ready=="accountBlocked" || ready=="preflightBusy" { return ready }
         if ready=="blocked" { return "existingUnpaid" }
         guard ready=="ready" else { throw RailError("未收到有效的预检结果，未提交。") }
         if !standby { batch.releaseForm(for:train) }

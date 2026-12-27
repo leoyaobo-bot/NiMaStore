@@ -2,7 +2,27 @@ import Foundation
 
 @main enum RateLimitCheck {
     @MainActor static func main() async throws {
+        func delay(_ code:Int,_ message:String,_ waits:[String]=[])->Int? {
+            BookingReview.preflightDelay(["transient":["code":code,"message":message,"waits":waits]])
+        }
+        precondition(delay(503,"",["2","7"])==7 && delay(429,"")==0)
+        precondition(delay(200,"系统忙，请稍后重试")==0 && delay(200,"系统繁忙，请稍后再试！")==0)
+        precondition(delay(200,"余票不足")==nil && delay(200,"系统忙，请稍后重试",["invalid"])==nil)
         let plans=[ "G3","G565" ].map { ["train":$0,"seat":"二等座","names":"[\"甲\",\"乙\"]"] }
+        do {
+            let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer {try? FileManager.default.removeItem(at:file)}
+            let batch=OrderBatch(file:file,kind:"booking")
+            var attempts=0
+            let result=try await batch.run(plans:plans,capacity:{1},refresh:{_ in true},send:{plan,reserve in
+                if plan==plans[0] {throw RailError("本车席别校验失败")}
+                attempts+=1
+                if attempts==1 {return "preflightBusy"}
+                try reserve()
+                return "payment"
+            },event:{_,_ in})
+            precondition(attempts==2 && result["status"] as? String=="payment")
+        }
         for otherDelay in [0,2300] {
             let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at:file) }
@@ -17,8 +37,9 @@ import Foundation
                     return "soldOut"
                 }
                 attempts+=1
+                if attempts==1 && otherDelay==0 {batch.noteRetryDelay(2,for:"G565")}
                 if attempts==2 { retryBeforeReceipt = !finished }
-                return attempts==1 ? "rateLimited":"payment"
+                return attempts==1 ? (otherDelay>0 ? "preflightBusy":"rateLimited"):"payment"
             },event:{train,state in
                 if train=="G565" && state=="retryWaiting" {
                     waiting=true
@@ -31,7 +52,7 @@ import Foundation
             let elapsed=start.duration(to:.now)
             print("模拟在途耗时",otherDelay,"ms，批次耗时",elapsed)
             precondition(attempts==2 && result["status"] as? String=="payment")
-            precondition(waiting && elapsed >= .milliseconds(max(1000,otherDelay)))
+            precondition(waiting && elapsed >= .milliseconds(max(2000,otherDelay)))
             if otherDelay>0 { precondition(retryBeforeReceipt,"G565 重试被 G3 回执阻塞") }
         }
         for mode in ["again","accountBlocked","payment","unknown","existingUnpaid","soldOut","stop","short"] {

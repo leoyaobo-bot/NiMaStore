@@ -18,10 +18,10 @@ extension Color {
             return NSColor(srgbRed:CGFloat(rgb>>16)/255,green:CGFloat((rgb>>8)&255)/255,blue:CGFloat(rgb&255)/255,alpha:1)
         })
     }
-    static let paper=pair(0xffffff,0x1e1e20), soft=pair(0xf5f5f7,0x29292c), chrome=pair(0xf2f2f4,0x2c2c2e)
+    static let paper=pair(0xffffff,0x1e1e20), soft=pair(0xf5f7fa,0x25262b), chrome=pair(0xf2f2f4,0x2c2c2e)
     static let ink=pair(0x202124,0xeeeeef), muted=pair(0x5f6066,0xb8b8bf), line=pair(0xd4d4d9,0x454549)
-    static let rule=pair(0xebebee,0x303033), chosen=pair(0xe4effd,0x273b54), accentRail=pair(0x065cb7,0x8bbdff)
-    static let solid=pair(0x0868ca,0x1765b6), stock=pair(0x246548,0x9dd4b3), amber=pair(0x805417,0xe4bc87)
+    static let rule=pair(0xebebee,0x303033), chosen=pair(0xe4effd,0x203953), accentRail=pair(0x065cb7,0x8bbdff)
+    static let solid=pair(0x0671e6,0x0876ef), stock=pair(0x087647,0x63dba0), amber=pair(0x805417,0xe4bc87)
     static let good=pair(0x08793a,0x63e890), bad=pair(0xab3730,0xffa69f)
 }
 extension View {

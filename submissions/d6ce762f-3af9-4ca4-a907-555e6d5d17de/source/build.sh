@@ -5,7 +5,7 @@ skill_dir="${SKILL_DIR:-../../../sdk}"
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/rail-build.XXXXXX")
 app="$build_dir/RailTickets.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/ui"
-cp -X prototype/station-data.js ui/{codes,rail-inventory,rail-http-order,rail-standby,rail-match}.js "$app/Contents/Resources/ui/"
+cp -X prototype/station-data.js ui/{codes,rail-inventory,rail-http-order,rail-standby,rail-match}.js ui/sky-{light,dark}.png "$app/Contents/Resources/ui/"
 id=$(plutil -extract id raw packaging/manifest.json)
 build=$(plutil -extract build raw packaging/manifest.json)
 python3 - "$app/Contents/Info.plist" "$id" "$build" <<'PY'

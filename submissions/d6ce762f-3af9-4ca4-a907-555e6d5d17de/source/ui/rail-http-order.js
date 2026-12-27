@@ -29,7 +29,7 @@ const send = async (path, fields, html = false) => {
     headers: {'X-Requested-With':'XMLHttpRequest'},
     redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000)
   });
-  lastResponse = {httpStatus:response.status,redirectHost:response.redirectHost,
+  lastResponse = {stage:stages[endpoint],httpStatus:response.status,redirectHost:response.redirectHost,
     retryAfter:response.headers?.get('Retry-After')};
   trace[i]=endpoint+' HTTP '+(Number.isInteger(response.status)?response.status:0);
   if (!response.ok) throw Error('Railway HTTP error');
@@ -40,7 +40,6 @@ const send = async (path, fields, html = false) => {
   for(const [key,value] of Object.entries(flags)) {
     if([true,false,'true','false'].includes(value)) trace[i]+=' '+key+'='+JSON.stringify(value);
   }
-  lastResponse.stage=stages[endpoint];
   lastResponse.reply=reply;
   return reply;
 };
@@ -87,6 +86,7 @@ if (phase === 'prepare') {
     stage='读取乘车人';
     const roster=await send('confirmPassenger/getPassengerDTOs', base);
     if (cancellationLimit(roster)) return {status:'accountBlocked'};
+    if (hasUnpaidNotice(roster)) return {status:'blocked'};
     const passengers=roster.data?.normal_passengers;
     const options = info.limitBuySeatTicketDTO?.ticket_seat_codeMap?.['1'];
     const seat = options?.find(option => option.value === plan.seat)?.id;
@@ -145,6 +145,7 @@ if (phase === 'prepare') {
       stationTrainCode:plan.train,seatType:seat,fromStationTelecode:plan.fromCode,toStationTelecode:plan.toCode,
       leftTicket:info.leftTicketStr,purpose_codes,train_location});
     if (cancellationLimit(queue)) return {status:'accountBlocked'};
+    if (hasUnpaidNotice(queue)) return {status:'blocked'};
     if (!queue.status || queue.data?.op_2 !== 'false') return invalid('未能确认排队资格');
     // One passenger can request one position. Layout letters do not indicate live availability.
     const secondClassPair = rows.length === 2 && plan.seat === '二等座' && seat === 'O';
@@ -191,9 +192,18 @@ try {
     if (hasUnpaidNotice(reply) && reply.data?.submitStatus !== true) return {status:'blocked'};
     if (reply.data?.submitStatus===false && /请求过于频繁|请求太频繁/.test(notice(reply))) {
       const later=/^(?:您的)?请求(?:过于|太)频繁[，,。！! ]*请稍后重试[！!。]*$/.test(notice(reply));
-      const allow=reply.status===true && later && [undefined,true].includes(reply.data.retryable) &&
-        !lastResponse.retryAfter && reply.data.retryAfter==null && reply.retryAfter==null;
-      return {status:allow?'rateLimited':'rejected'};
+      if(reply.status!==true || !later || ![undefined,true].includes(reply.data.retryable)) return {status:'rejected'};
+      let retrySeconds=0;
+      for(const raw of [lastResponse.retryAfter,reply.data.retryAfter,reply.retryAfter]){
+        if(raw==null) continue;
+        const value=String(raw).trim();
+        let delay;
+        if(/^\d+$/.test(value)) delay=Number(value);
+        else if(/^[A-Za-z]{3}, .* GMT$/.test(value)) delay=Math.max(0,Math.ceil((Date.parse(value)-Date.now())/1000));
+        if(!Number.isSafeInteger(delay) || delay>86400) return {status:'rejected'};
+        retrySeconds=Math.max(retrySeconds,delay);
+      }
+      return {status:'rateLimited',retrySeconds};
     }
     if (reply.data?.submitStatus===false && reply.data?.retryable===true) return {status:'retryableRejection'};
     if (reply.data?.submitStatus===false) return {status:'rejected'};
@@ -216,6 +226,19 @@ try {
 
 };
 const outcome=await run();
+// Only a failed preparation can be repeated without an order receipt.
+if(phase==='prepare' && outcome.status==='unverified' && lastResponse){
+  const {reply,httpStatus,retryAfter}=lastResponse;
+  const data=reply?.data;
+  const failed=reply?.status===false || data?.submitStatus===false || data?.op_2==='true';
+  if([429,502,503,504].includes(httpStatus) || (failed && data?.submitStatus!==true &&
+     !hasUnpaidNotice(reply) && !cancellationLimit(reply) &&
+     [undefined,null,0,'0','N'].includes(data?.ifShowPassCode) &&
+     [reply?.retryable,data?.retryable].every(v=>v===undefined || v===true))){
+    outcome.transient={code:httpStatus,message:notice(reply),
+      waits:[retryAfter,reply?.retryAfter,data?.retryAfter].filter(v=>v!=null).map(String)};
+  }
+}
 if(['unverified','rejected','rateLimited','retryableRejection','unknown','accountBlocked','blocked'].includes(outcome.status) && lastResponse?.stage) {
   const message=notice(lastResponse.reply);
   const stage=lastResponse.stage;

@@ -77,7 +77,7 @@ struct TravelDates:View {
                         .foregroundStyle(on ? Color.white:Color.accentRail)
                 }
             }.frame(width:74,height:50)
-                .background(on ? Color.solid:Color.soft,in:RoundedRectangle(cornerRadius:9))
+                .background(on ? Color.solid:Color.soft.opacity(0.45),in:RoundedRectangle(cornerRadius:9))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain)
          .accessibilityLabel(TicketModel.format(day,"yyyy年M月d日")+TicketModel.weekday(day))

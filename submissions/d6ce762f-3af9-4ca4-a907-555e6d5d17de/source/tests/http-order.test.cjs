@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const source = readFileSync(require.resolve('../ui/rail-http-order.js'), 'utf8');
 const origin = 'https://kyfw.12306.cn';
 
-function session(seat, code, names, {override={},train='G547',layout="",mayPrepare,missing, family=false,noChildSeat=false,challenge=false, redirect=false, wrongDate=false, berths, canChooseBeds='N', isCanChooseMid='N', unpaidAt, limitAt}={}) {
+function session(seat, code, names, {override={},retryHeader,train='G547',layout="",mayPrepare,missing, family=false,noChildSeat=false,challenge=false, redirect=false, wrongDate=false, berths, canChooseBeds='N', isCanChooseMid='N', unpaidAt, limitAt}={}) {
   const requests = [];
   const trip = {station_train_code:train, from_station_telecode:'VNP', to_station_telecode:'AOH',
     start_time:{hours:6,minutes:18}, train_date:{year:126,month:11,date:wrongDate?14:13},
@@ -39,7 +39,7 @@ function session(seat, code, names, {override={},train='G547',layout="",mayPrepa
       requests.push({method,body});
       assert.equal(follow,'error');
       if (method === 'queryOrderWaitTime' && redirect) throw new TypeError('redirect');
-      return {ok:true,status:200,text:async()=>html,json:async()=>override[method] ?? (method===unpaidAt ?
+      return {ok:true,status:200,headers:{get:k=>k==="Retry-After"?retryHeader:null},text:async()=>html,json:async()=>override[method] ?? (method===unpaidAt ?
         {status:false,messages:['您有一笔未完成的订单']} : method===limitAt ?
         {status:method==='queryOrderWaitTime',data:{queryOrderWaitTimeStatus:false,submitStatus:false,
           msg:'对不起，由于您取消次数过多，今日将不能继续受理您的订票请求'}} : replies[method])};
@@ -192,7 +192,8 @@ test('频繁提示必须有明确拒绝且允许稍后重试，未确认或已�
   for (const [data,status] of [
     [{submitStatus:false,msg},'rateLimited'],
     [{submitStatus:false,errMsg:msg,retryable:false},'rejected'],
-    [{submitStatus:false,msg,retryAfter:60},'rejected'],
+    [{submitStatus:false,msg,retryAfter:60},'rateLimited'],
+    [{submitStatus:false,msg,retryAfter:'bad'},'rejected'],
     [{submitStatus:false,msg:'请求频繁'},'rejected'],
     [{submitStatus:false,msg:'系统繁忙，请稍后重试！'},'rejected'],
     [{msg},'unknown'],[{submitStatus:true,msg},'queued']
@@ -271,4 +272,29 @@ test('双人二等座只选同排 D 和 F，缺一时交由铁路分配', async 
     assert.equal((await s.step('confirm')).status,'queued');
     assert.equal(s.requests.at(-1).body.get('choose_seats'),expected);
   }
+});
+
+test('明确限频采用服务端较长等待时间',async()=>{
+  const data={submitStatus:false,msg:'您的请求过于频繁，请稍后重试！',retryAfter:3};
+  const s=session('二等座','O',['甲','乙'],{retryHeader:'8',override:{confirmSingleForQueue:{status:true,data}}});
+  await s.step('prepare');
+  const result=await s.step('confirm');
+  assert.equal(result.status,'rateLimited');
+  assert.equal(result.retrySeconds,8);
+});
+
+test('预检繁忙携带等待提示，身份核验、禁止重试和已发请求不进入预检重试',async()=>{
+  const busy={submitStatus:false,errMsg:'系统忙，请稍后重试',retryAfter:3};
+  for(const data of [busy,{...busy,retryable:false},{...busy,ifShowPassCode:'Y'}]){
+    const s=session('二等座','O',['甲'],{retryHeader:'2',override:{checkOrderInfo:{status:true,data}}});
+    const result=await s.step('prepare');
+    if(data===busy) assert.equal(result.transient.waits.join(','),'2,3');
+    else assert.equal(result.transient,undefined);
+    assert.ok(!s.requests.some(x=>x.method==='confirmSingleForQueue'));
+  }
+  const s=session('二等座','O',['甲'],{override:{confirmSingleForQueue:{status:true,data:busy}}});
+  await s.step('prepare');
+  const result=await s.step('confirm');
+  assert.equal(result.status,'rejected');
+  assert.equal(result.transient,undefined);
 });
