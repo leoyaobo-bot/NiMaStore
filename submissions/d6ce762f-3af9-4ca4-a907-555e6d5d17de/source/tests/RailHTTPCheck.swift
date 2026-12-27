@@ -54,7 +54,7 @@ final class RailwayFixture: URLProtocol {
             client?.urlProtocol(self,didFailWithError:URLError(.unsupportedURL))
             return
         }
-        let response = HTTPURLResponse(url:url,statusCode:200,httpVersion:nil,headerFields:["Content-Type":mime])!
+        let response = HTTPURLResponse(url:url,statusCode:200,httpVersion:nil,headerFields:["Content-Type":mime,"Retry-After":"7"])!
         client?.urlProtocol(self,didReceive:response,cacheStoragePolicy:.notAllowed)
         client?.urlProtocol(self,didLoad:Data((payload + "\n").utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -74,9 +74,10 @@ final class RailwayFixture: URLProtocol {
         let document = try await http.evaluate("""
             const response = await fetch('/otn/confirmPassenger/initDc',
               {method:'POST',body:new URLSearchParams({_json_att:''})});
-            return {status:response.status};
+            return {status:response.status,delay:response.headers.get('Retry-After'),mime:response.headers.get('Content-Type')};
             """,args:[:])
         precondition(document["status"] as? Int == 200)
+        precondition(document["delay"] as? String=="7" && document["mime"] as? String != "7")
         let rejected = try await http.evaluate("""
             try { await fetch('https://www.12306.cn/'); return {rejected:false}; }
             catch { return {rejected:true}; }

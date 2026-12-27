@@ -3,7 +3,7 @@ if (location.origin !== "https://kyfw.12306.cn") return {error:"请重新扫码�
 const request = async (path, options = {}) => {
   const response = await fetch(path, {...options, cache:"no-store", redirect:"error",
     credentials:"same-origin", signal:AbortSignal.timeout(15000)});
-  if (!response.ok) throw Object.assign(Error("铁路请求失败（HTTP "+response.status+"）。"),{httpStatus:response.status,redirectKind:response.redirectKind});
+  if (!response.ok) throw Object.assign(Error("铁路请求失败（HTTP "+response.status+"）。"),{httpStatus:response.status,retryAfter:response.headers?.get('Retry-After'),redirectKind:response.redirectKind});
   return response;
 };
 const notice=body=>{
@@ -71,7 +71,13 @@ try {
   const msg=notice(body);
   if (/未登录|重新登录/.test(msg)) return fail("login",msg+" 请重新扫码。");
   if (/余票不足|没有足够的票/.test(msg)) return result("soldOut",{soldOut:true,detail:msg.slice(0,160)});
-  if (msg) return fail("notReady notice",msg.slice(0,160));
+  if (msg) {
+    const failure=fail("notReady notice",msg.slice(0,160));
+    if(body.status===false && [body.retryable,body.data?.retryable].every(v=>v===undefined || v===true))
+      failure.transient={code:status,message:msg,
+        waits:[response.headers?.get('Retry-After'),body.retryAfter,body.data?.retryAfter].filter(v=>v!=null).map(String)};
+    return failure;
+  }
   if (form) return fail("notReady","未能读取订单确认资料。");
   if (body?.status===false) return fail("notReady declined","预订准备未通过，未返回具体原因。");
   return fail("notReady unexpected","铁路返回的预订准备数据格式异常。");
@@ -85,6 +91,9 @@ try {
     });
   }
   if (status>=300 && status<400) return fail("redirect","铁路返回重定向（HTTP "+status+"）。");
+  if ([429,502,503,504].includes(status))
+    return {...fail("httpError","铁路请求失败（HTTP "+status+"）。"),
+      transient:{code:status,waits:error.retryAfter==null?[]:[String(error.retryAfter)]}};
   if (status) return fail("httpError","铁路请求失败（HTTP "+status+"）。");
   if (error.name==="TimeoutError" || /timed out|超时/i.test(String(error))) return fail("timeout","请求超时。");
   return fail("noResponse","未收到可读取的铁路响应。");

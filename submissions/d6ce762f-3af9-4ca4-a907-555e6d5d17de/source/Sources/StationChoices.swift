@@ -1,4 +1,4 @@
-import AppKit
+import SwiftUI
 
 struct StationChoices {
     private(set) var items=[String]()
@@ -26,4 +26,39 @@ struct StationChoices {
 @MainActor func disableTicketZoom(_ window:NSWindow) {
     window.collectionBehavior.insert(.fullScreenNone)
     window.standardWindowButton(.zoomButton)?.isEnabled=false
+}
+
+// The station menu is an in-window overlay. Keep the original event so that
+// clicking another field or a button also performs that action.
+struct OutsidePress:NSViewRepresentable {
+    var panel:CGRect = .zero
+    var otherField:CGRect = .zero
+    let dismiss:()->Void
+    final class Field:NSView {
+        override var isFlipped:Bool {true}
+        override func hitTest(_ point:NSPoint)->NSView? {nil}
+        var panel=CGRect.zero
+        var otherField=CGRect.zero
+        var dismiss:()->Void={}
+        private var monitor:Any?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor {NSEvent.removeMonitor(monitor);self.monitor=nil}
+            guard window != nil else {return}
+            monitor=NSEvent.addLocalMonitorForEvents(matching:[.leftMouseDown,.rightMouseDown]){ [weak self] event in
+                guard let self,let window=self.window,event.window===window else {return event}
+                let point=self.convert(event.locationInWindow,from:nil)
+                guard !self.bounds.contains(point), !self.panel.contains(point) else {return event}
+                if self.otherField.contains(point) {return event}
+                self.dismiss()
+                return event
+            }
+        }
+    }
+    func makeNSView(context:Context)->Field {Field()}
+    func updateNSView(_ view:Field,context:Context) {
+        view.panel=panel
+        view.otherField=otherField
+        view.dismiss=dismiss
+    }
 }

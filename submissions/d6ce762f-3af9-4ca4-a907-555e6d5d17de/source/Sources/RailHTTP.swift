@@ -100,7 +100,7 @@ final class RailHTTP {
         guard let http = response as? HTTPURLResponse else { throw RailError("铁路未返回 HTTP 响应。") }
         let headers = http.allHeaderFields.reduce(into:[String:String]()) { fields, pair in
             if let key = pair.key as? String, ["content-type","retry-after"].contains(key.lowercased()) {
-                fields["content-type"] = pair.value as? String
+                fields[key.lowercased()] = pair.value as? String
             }
         }
         var responseData: [String:Any] = ["status":http.statusCode,"headers":headers,"body":String(decoding:data,as:UTF8.self)]

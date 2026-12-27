@@ -15,6 +15,7 @@ import SwiftUI
     }
     let file:URL
     let service:BookingReview
+    private var stationCities=[String:String]()
     private var stations=[[String]]()
     let codes:[String:String]
     @Published var from="北京"; @Published var to="上海"; @Published var day=Date().addingTimeInterval(86400)
@@ -67,6 +68,7 @@ import SwiftUI
                 guard row.hasPrefix("[") else {return nil}
                 return try? JSONDecoder().decode([String].self,from:Data(row.trimmingCharacters(in:CharacterSet(charactersIn:", ")).utf8))
             }.filter{$0.count>=3}
+            for row in stations where row.count>=4 { stationCities[row[0]]=row[3] }
         }
         if let data=try? Data(contentsOf:file),let journal=try? JSONDecoder().decode(OrderJournal.self,from:data),
            journal.entries.contains(where:{["submitted","unknown"].contains($0.state)}) {
@@ -133,6 +135,13 @@ import SwiftUI
         let matches=stations.filter{row in row.prefix(3).contains{$0.hasPrefix(q)} && codes[row[0]] != nil && seen.insert(row[0]).inserted}
         return Array(matches.sorted{$0[0].count<$1[0].count}.prefix(10)).map{$0[0]}
     }
+    func matchesStation(_ requested:String,actual:String)->Bool {
+        requested==actual || stationCities[actual]==requested
+    }
+    func invalidateOldResults() {
+        guard !running,!busy,!queried.isEmpty,queried != route else {return}
+        selected=[]; rows=[]; seats=[]; queried=""; berths=[:]
+    }
     private func loadRoute() async throws -> [Train] {
         guard let a=codes[from], !destinations.isEmpty, destinations.allSatisfy({codes[$0] != nil && codes[$0] != a}) else {
             throw RailError("请输入不同的出发站和到达站。")
@@ -141,7 +150,9 @@ import SwiftUI
         for (index,dest) in destinations.enumerated() {
             try Task.checkCancellation()
             let items=try await service.query(date,a,codes[dest]!,refresh:index>0)
-            result += items.filter{seen.insert($0.key).inserted}
+            result += items.filter {
+                matchesStation(from,actual:$0.from) && matchesStation(dest,actual:$0.to) && seen.insert($0.key).inserted
+            }
         }
         return result
     }
@@ -196,7 +207,7 @@ import SwiftUI
         let pending=states.values.contains(where:inFlight.contains)
         for train in selected {
             let state=states[train.id] ?? "waiting"
-            if ["scheduled","waiting","preparing","retryWaiting","retryChecking","timeoutRetry","routeRecheck","rateLimited","retryableRejection"].contains(state) {
+            if ["scheduled","waiting","preparing","retryWaiting","retryChecking","timeoutRetry","routeRecheck","preflightBusy","rateLimited","retryableRejection"].contains(state) {
                 states[train.id]="skipped"
                 details[train.id]=nil
             }
@@ -204,6 +215,11 @@ import SwiftUI
         title=pending ? "已终止抢票，等待已提交订单的回执":"已终止"
         // Keep receipt polling alive once a submission has crossed the send boundary.
         if !pending { bookingTask?.cancel() }
+    }
+    func progressState(_ id:String)->String {
+        let state=states[id] ?? "waiting"
+        if state=="unknown",states.values.contains("payment"),!stopped {return "autoStopped"}
+        return state
     }
     // Keep the original per-train receipts in OrderBatch. Only unify the progress display.
     func showStopReason(winner:String?,restriction:String?) {
@@ -215,7 +231,7 @@ import SwiftUI
             if restriction != nil {
                 states[id]="accountBlocked"
                 details[id]=nil
-            } else if let winner,["preparing","waiting","skipped","autoStopped","retryWaiting","retryChecking","rateLimited","timeoutRetry","routeRecheck"].contains(state) {
+            } else if let winner,["failed","unavailable","soldOut","retryUnavailable","scheduled","preparing","waiting","skipped","autoStopped","retryWaiting","retryChecking","preflightBusy","rateLimited","timeoutRetry","routeRecheck"].contains(state) {
                 states[id]="autoStopped"
                 details[id]=winner+" 已抢票成功"
             }
@@ -374,8 +390,6 @@ import SwiftUI
         switch result["status"] as? String {
         case "payment":
             if let restriction=b.restrictionReason { appendMessage("\n"+restriction, .bad)}
-            let unresolved=plans.compactMap{$0["train"]}.filter{states[$0]=="unknown"}.joined(separator:"、")
-            if !unresolved.isEmpty { appendMessage("\n请同时核对 "+unresolved+" 的订单状态。", .muted)}
             if fares.free>0 { appendMessage("。付款后请在铁路 12306 申报免费乘车儿童（\(fares.free) 人）。", .muted)}
         case "accountBlockedPending":
             title="今日订票受限"

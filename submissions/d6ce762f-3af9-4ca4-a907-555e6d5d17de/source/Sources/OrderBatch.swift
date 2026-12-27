@@ -41,10 +41,17 @@ final class OrderBatch {
         case done
     }
     private var retryTasks = [String:Task<Bool,Error>]()
+    private var serverDelay=[String:Int]()
+    func noteRetryDelay(_ seconds:Int,for train:String) {
+        serverDelay[train]=seconds
+    }
     private var limitSeconds = [String:Int]()
+    private func backsOff(_ state:String)->Bool {
+        state=="rateLimited" || state=="preflightBusy"
+    }
     func reissuing(_ train:String, state:String) -> Bool {
         guard !stopped else { return false }
-        if state=="rateLimited" { return !limitRetryBlocked }
+        if backsOff(state) { return !limitRetryBlocked }
         return limitSeconds[train] != nil && ["retryWaiting","retryChecking","preparing","submitted"].contains(state)
     }
     private var lastSubmit:ContinuousClock.Instant?
@@ -96,6 +103,8 @@ final class OrderBatch {
     func detail(for train: String) -> String? { journal.entries.first { $0.train == train }?.detail }
     static let cancellationLimitMessage = "今日订票受限。"
     private var issue: Error?
+    // A failure before reserve() belongs to this train, not to the whole account.
+    private var preparationIssue: Error?
     private(set) var winner: String?
     init(file: URL, kind: String) {
         self.file = file
@@ -136,6 +145,7 @@ final class OrderBatch {
                     }
                 }
                 var retry:Plan?
+                var retryState="rateLimited"
                 var limitDeadline:ContinuousClock.Instant?
                 switch await group.next() {
                 case nil: return
@@ -157,11 +167,13 @@ final class OrderBatch {
                             }
                             return .done
                         }
-                    } else if status=="rateLimited",journal.kind=="booking",refresh != nil,
+                    } else if backsOff(status),journal.kind=="booking",refresh != nil,
                               !stopped,!limitRetryBlocked {
+                        retryState=status
                         let seconds=min(3,(limitSeconds[train] ?? 0)+1)
                         limitSeconds[train]=seconds
-                        limitDeadline=ContinuousClock.now.advanced(by:.seconds(seconds))
+                        let suggested=serverDelay.removeValue(forKey:train) ?? 0
+                        limitDeadline=ContinuousClock.now.advanced(by:.seconds(suggested>0 ? suggested:seconds))
                         retry=plan
                     } else if status=="retryableRejection" {
                         limitSeconds[train]=nil
@@ -175,6 +187,7 @@ final class OrderBatch {
                    !stopped,limitDeadline != nil || retried.insert(train).inserted {
                     let deadline=limitDeadline ?? ContinuousClock.now.advanced(by:retryDelay)
                     let limited=limitDeadline != nil
+                    let blockedState=retryState
                     let work = Task { @MainActor in
                         if deadline > .now { try await Task.sleep(until:deadline,clock:.continuous) }
                         try Task.checkCancellation()
@@ -197,7 +210,7 @@ final class OrderBatch {
                             if self.stopped || work.isCancelled {
                                 await self.record(train,self.stopState,nil,event)
                             } else if limited && self.limitRetryBlocked {
-                                await self.record(train,"rateLimited",self.detail(for:train),event)
+                                await self.record(train,blockedState,self.detail(for:train),event)
                             } else {
                                 await self.record(train,"failed","未发起重试："+error.localizedDescription,event)
                             }
@@ -233,11 +246,11 @@ final class OrderBatch {
         }
         if let restrictionReason { return ["status":"accountBlocked","detail":restrictionReason,"entries":states] }
         if userStopped { return ["status":"stopped","entries":states] }
-        if let issue { throw issue }
+        if let error=issue ?? preparationIssue { throw error }
         if journal.entries.contains(where: { $0.state == "preview" }) { return ["status":"preview","entries":states] }
         try Task.checkCancellation()
         if !retried.isEmpty { return ["status":"retryEnded","entries":states] }
-        if journal.entries.contains(where:{$0.state == "rejected" || $0.state == "rateLimited"}) { return ["status":"rejected","entries":states] }
+        if journal.entries.contains(where:{$0.state == "rejected" || backsOff($0.state)}) { return ["status":"rejected","entries":states] }
         let rejected = journal.entries.contains { $0.state == "retryableRejection" }
         return ["status":rejected ? "retryableRejection" : "soldOut","entries":states]
     }
@@ -259,12 +272,12 @@ final class OrderBatch {
         defer { releaseForm(for:train) }
         let i: Int
         let previousAttempt = journal.entries.firstIndex(where: { $0.train == train })
-        let limitedRetry = previousAttempt.map { journal.entries[$0].state == "rateLimited" } ?? false
+        let limitedRetry = previousAttempt.map { backsOff(journal.entries[$0].state) } ?? false
         if let previous = previousAttempt {
             i = previous
             if limitedRetry && limitRetryBlocked {
-                await event(train,"rateLimited")
-                return "rateLimited"
+                await event(train,journal.entries[i].state)
+                return journal.entries[i].state
             }
             journal.entries[i].state = "preparing"
             journal.entries[i].detail = nil
@@ -306,7 +319,7 @@ final class OrderBatch {
                 status = "failed"
                 let failure = RailPageTimeout(message:"已重试一次，本次尝试未提交。" + timeout.message)
                 journal.entries[i].detail = failure.message
-                issue = failure
+                preparationIssue = failure
             }
         } catch let timeout as RailPageTimeout where journal.kind == "booking" && journal.entries[i].state == "submitted" {
             status = "unknown"
@@ -316,9 +329,11 @@ final class OrderBatch {
         } catch {
             status = journal.entries[i].state == "submitted" ? "unknown" : "failed"
             journal.entries[i].detail = (error as? RailError)?.message ?? error.localizedDescription
-            if status == "failed" || journal.kind != "booking" {
+            if journal.kind != "booking" {
                 issue = error
-                if journal.kind != "booking" { stopSending() }
+                stopSending()
+            } else if status=="failed" {
+                preparationIssue=error
             }
         }
         // An exact-reference lookup was already attempted. Never retry it as a different order by itinerary only.

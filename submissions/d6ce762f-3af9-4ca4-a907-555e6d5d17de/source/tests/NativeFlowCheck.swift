@@ -7,6 +7,7 @@ private final class Fixture:URLProtocol {
     static var delayed=false, lookups=0
     static var expectPair=false
     static var holdReceipt=false
+    static var busyChecks=0
     static var limited=false
     static var mixed=false
     static var family=false
@@ -102,6 +103,11 @@ private final class Fixture:URLProtocol {
         case "queryQueue":data=["flag":true,"isAsync":true,"status":"1"]
         default: fatalError(url.lastPathComponent)
         }
+        if url.lastPathComponent=="checkOrderInfo" && Self.busyChecks>0 {
+            Self.busyChecks-=1
+            data=["submitStatus":false,"errMsg":Self.busyChecks==1 ? "系统忙，请稍后重试":"系统繁忙，请稍后再试！"]
+            headers["Retry-After"]="1"
+        }
         if Self.mixed {
             switch (field("REPEAT_SUBMIT_TOKEN"),url.lastPathComponent) {
             case ("G531","checkOrderInfo"): data=["submitStatus":false,"errMsg":"示例乙票种不符"]
@@ -141,6 +147,14 @@ private final class Fixture:URLProtocol {
         await m.search()
         m.selected=m.rows
         m.seats=["二等座"]
+        Fixture.busyChecks=2
+        m.selected=[m.rows[0]]
+        let startBusy=ContinuousClock.now
+        try await m.run()
+        precondition(Fixture.busyChecks==0 && Fixture.confirmations==["G1"] && m.states["G1"]=="payment")
+        precondition(startBusy.duration(to:.now) >= .seconds(2))
+        print("连续两次预检系统忙，重试后只提交一次通过")
+        Fixture.confirmations=[];m.states=[:];m.batch=nil
         let scheduled=m.rows.map { t in
             Train(id:t.id,from:t.from,to:t.to,fromCode:t.fromCode,toCode:t.toCode,departure:t.departure,arrival:t.arrival,duration:t.duration,state:"12月12日<br>09:30起售",availability:"IS_TIME_NOT_BUY",seats:[:],standbySeats:[])
         }
@@ -278,6 +292,10 @@ private final class Fixture:URLProtocol {
         precondition(m.states==["G1":"payment","G3":"autoStopped","G5":"queued","G7":"autoStopped"])
         precondition(m.details["G7"]=="G1 已抢票成功" && m.details["G1"]=="01车")
         m.states["G5"]="unknown"
+        m.states["G3"]="failed"
+        m.showStopReason(winner:"G1",restriction:nil)
+        precondition(m.states["G3"]=="autoStopped" && m.states["G5"]=="unknown")
+        precondition(m.progressState("G5")=="autoStopped" && m.progressState("G1")=="payment")
         m.showStopReason(winner:"G1",restriction:"今日订票受限")
         precondition(m.states["G1"]=="payment" && m.states["G5"]=="unknown")
         print("全局受限原因去重、成功停发、晚到回执与待核实保留通过")

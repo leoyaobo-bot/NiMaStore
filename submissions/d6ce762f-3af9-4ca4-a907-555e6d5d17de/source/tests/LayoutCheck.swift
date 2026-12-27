@@ -10,8 +10,22 @@ import SwiftUI
         precondition(frames==["正在重新发起.","正在重新发起..","正在重新发起...","正在重新发起."])
         let model=try TicketModel(file:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString),resources:URL(fileURLWithPath:"ui"))
         let row=Train(id:"G531",from:"北京南",to:"上海虹桥",fromCode:"VNP",toCode:"AOH",departure:"06:30",arrival:"12:00",duration:"05:30",state:"预订",availability:"Y",seats:["二等座":"1","一等座":"有","硬卧":"无"],standbySeats:[])
+        precondition(RailLayout.columns([row]) == ["二等座","一等座","硬卧"])
+        precondition(RailLayout.station(["北京南","北京西"],fallback:"北京")=="北京")
+        precondition(RailLayout.station(["上海虹桥","上海虹桥"],fallback:"上海")=="上海虹桥")
+        precondition(RailLayout.station([],fallback:"北京")=="北京")
         precondition(row.offers("二等座") && row.offers("硬卧") && !row.offers("软卧"))
         precondition(row.enough("一等座",2) && !row.enough("二等座",2))
+        precondition(model.matchesStation("淄博北",actual:"淄博北"))
+        precondition(!model.matchesStation("淄博北",actual:"淄博"))
+        precondition(model.matchesStation("淄博",actual:"淄博北"))
+        precondition(model.matchesStation("北京",actual:"北京南"))
+        precondition(!model.matchesStation("北京南",actual:"北京西"))
+        model.rows=[row];model.selected=[row];model.queried=model.route
+        model.to="淄博北"
+        model.invalidateOldResults()
+        precondition(model.rows.isEmpty && model.selected.isEmpty && model.queried.isEmpty)
+        model.to="上海"
         let clock=ISO8601DateFormatter()
         model.now=clock.date(from:"2026-12-30T16:00:00Z")!
         let days=model.travelDays
